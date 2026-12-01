@@ -1,0 +1,181 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>{{ app_name }}</title>
+    <link rel="stylesheet" href="/static/css/admin.css">
+</head>
+<body>
+    <div class="app-shell">
+        <aside class="sidebar">
+            <div class="brand">
+                <div class="brand-mark">BR</div>
+                <div>
+                    <div class="brand-title">BaliRide</div>
+                    <div class="brand-sub">Panel Pengelola Rental</div>
+                </div>
+            </div>
+
+            <nav class="nav-menu" aria-label="Navigasi Admin">
+                <div class="nav-section-label">Menu Utama</div>
+                <a href="/admin/dashboard" class="nav-item active">
+                    <span>Dashboard</span>
+                </a>
+
+                <div class="nav-section-label">Operasional</div>
+                <button type="button" class="nav-item nav-planned" data-title="Manajemen Motor" data-desc="Halaman pengelolaan armada motor, tarif sewa, dan ketersediaan unit sedang dalam tahap pengembangan.">
+                    <span>Data Armada Motor</span>
+                </button>
+                <button type="button" class="nav-item nav-planned" data-title="Manajemen Pesanan" data-desc="Halaman verifikasi pesanan dan pembaruan status penyewaan sedang dalam tahap pengembangan.">
+                    <span>Daftar Pesanan</span>
+                </button>
+                <button type="button" class="nav-item nav-planned" data-title="Autentikasi & Hak Akses" data-desc="Halaman manajemen akun pengelola dan pelanggan sedang dalam tahap pengembangan.">
+                    <span>Pengguna &amp; Akses</span>
+                </button>
+                <button type="button" class="nav-item nav-planned" data-title="Portal Pelanggan" data-desc="Halaman katalog publik dan formulir pemesanan online sedang dalam tahap pengembangan.">
+                    <span>Katalog Pelanggan</span>
+                </button>
+
+                <div class="nav-section-label">Sistem</div>
+                <a href="/docs" target="_blank" rel="noopener noreferrer" class="nav-item">
+                    <span>Dokumentasi API</span>
+                </a>
+            </nav>
+
+            <div class="sidebar-footer">
+                <div class="gantt-pill">BaliRide Rental System</div>
+                <div class="version-text">Panel Pengelola</div>
+            </div>
+        </aside>
+
+        <main class="main-content">
+            <header class="topbar">
+                <div>
+                    <h1>Dashboard Pengelola Rental</h1>
+                    <p class="subtitle">Ringkasan operasional, status pesanan, ketersediaan armada, dan keamanan basis data lokal.</p>
+                </div>
+                <div class="topbar-actions">
+                    <span class="security-chip" id="security-chip">DB Terlindungi (Read-Only Query)</span>
+                    <button type="button" id="refresh-btn" class="btn-primary">Muat Ulang Data</button>
+                </div>
+            </header>
+
+            <div id="planned-banner" class="banner hidden" role="status">
+                <div>
+                    <strong id="banner-title"></strong>
+                    <span id="banner-desc"></span>
+                </div>
+                <button type="button" id="banner-close" class="banner-close" aria-label="Tutup">&times;</button>
+            </div>
+
+            <section class="kpi-grid" aria-label="Indikator Utama">
+                <article class="kpi-card">
+                    <div class="kpi-label">Total Pesanan</div>
+                    <div class="kpi-value" id="kpi-total-orders">-</div>
+                    <div class="kpi-meta" id="kpi-pending-orders">Menunggu konfirmasi: -</div>
+                </article>
+                <article class="kpi-card">
+                    <div class="kpi-label">Pesanan Aktif</div>
+                    <div class="kpi-value" id="kpi-active-orders">-</div>
+                    <div class="kpi-meta">Status Dikonfirmasi &amp; Berjalan</div>
+                </article>
+                <article class="kpi-card">
+                    <div class="kpi-label">Armada Tersedia</div>
+                    <div class="kpi-value" id="kpi-fleet-available">-</div>
+                    <div class="kpi-meta" id="kpi-fleet-total">Dari total - unit motor</div>
+                </article>
+                <article class="kpi-card">
+                    <div class="kpi-label">Estimasi Pendapatan</div>
+                    <div class="kpi-value" id="kpi-revenue">-</div>
+                    <div class="kpi-meta" id="kpi-customers">Pelanggan terdaftar: -</div>
+                </article>
+            </section>
+
+            <section class="split-grid">
+                <article class="panel">
+                    <div class="panel-header">
+                        <h2>Ringkasan Status Pesanan</h2>
+                        <span class="panel-tag">Terkini</span>
+                    </div>
+                    <div id="order-status-bars" class="status-bars"></div>
+                </article>
+
+                <article class="panel">
+                    <div class="panel-header">
+                        <h2>Status Keamanan Sistem</h2>
+                        <span class="panel-tag tag-secure">Terlindungi</span>
+                    </div>
+                    <dl class="security-list" id="security-posture-list"></dl>
+                </article>
+            </section>
+
+            <section class="panel">
+                <div class="panel-header table-header">
+                    <div>
+                        <h2>Pesanan Terbaru</h2>
+                        <p class="panel-sub">Pantau dan cari transaksi penyewaan motor berdasarkan status atau kata kunci.</p>
+                    </div>
+                    <div class="filter-controls">
+                        <input type="search" id="search-input" placeholder="Cari kode, pelanggan, motor..." maxlength="60" aria-label="Cari pesanan">
+                        <select id="status-filter" aria-label="Filter status pesanan">
+                            <option value="">Semua Status</option>
+                            <option value="Menunggu">Menunggu</option>
+                            <option value="Dikonfirmasi">Dikonfirmasi</option>
+                            <option value="Berjalan">Berjalan</option>
+                            <option value="Selesai">Selesai</option>
+                            <option value="Dibatalkan">Dibatalkan</option>
+                        </select>
+                    </div>
+                </div>
+                <div class="table-wrap">
+                    <table>
+                        <thead>
+                            <tr>
+                                <th>Kode</th>
+                                <th>Pelanggan</th>
+                                <th>Motor</th>
+                                <th>Lokasi Ambil</th>
+                                <th>Periode Sewa</th>
+                                <th>Total Biaya</th>
+                                <th>Status</th>
+                            </tr>
+                        </thead>
+                        <tbody id="bookings-tbody">
+                            <tr><td colspan="7" class="empty-cell">Memuat data...</td></tr>
+                        </tbody>
+                    </table>
+                </div>
+            </section>
+
+            <section class="panel">
+                <div class="panel-header">
+                    <div>
+                        <h2>Ringkasan Armada Motor</h2>
+                        <p class="panel-sub">Daftar unit motor beserta kategori, tarif sewa harian, dan status ketersediaan.</p>
+                    </div>
+                    <span class="panel-tag" id="fleet-summary-tag">-</span>
+                </div>
+                <div class="table-wrap">
+                    <table>
+                        <thead>
+                            <tr>
+                                <th>Plat Nomor</th>
+                                <th>Unit Motor</th>
+                                <th>Kategori</th>
+                                <th>Tarif / Hari</th>
+                                <th>Status</th>
+                            </tr>
+                        </thead>
+                        <tbody id="fleet-tbody">
+                            <tr><td colspan="5" class="empty-cell">Memuat armada...</td></tr>
+                        </tbody>
+                    </table>
+                </div>
+            </section>
+        </main>
+    </div>
+
+    <script src="/static/js/admin_dashboard.js"></script>
+</body>
+</html>

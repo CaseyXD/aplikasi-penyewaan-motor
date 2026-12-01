@@ -1,0 +1,450 @@
+:root {
+    --bg: #f4f7f9;
+    --surface: #ffffff;
+    --sidebar-bg: #0f172a;
+    --sidebar-text: #cbd5e1;
+    --text: #0f172a;
+    --muted: #64748b;
+    --border: #e2e8f0;
+    --primary: #0d9488;
+    --primary-dark: #0f766e;
+    --accent-soft: #ccfbf1;
+    --warn-bg: #fef3c7;
+    --warn-text: #92400e;
+    --ok-bg: #dcfce7;
+    --ok-text: #166534;
+    --info-bg: #dbeafe;
+    --info-text: #1e40af;
+    --danger-bg: #fee2e2;
+    --danger-text: #991b1b;
+    --radius: 12px;
+}
+
+* {
+    box-sizing: border-box;
+    margin: 0;
+    padding: 0;
+}
+
+body {
+    font-family: "Segoe UI", system-ui, -apple-system, sans-serif;
+    background: var(--bg);
+    color: var(--text);
+    line-height: 1.5;
+}
+
+.app-shell {
+    display: grid;
+    grid-template-columns: 260px 1fr;
+    min-height: 100vh;
+}
+
+.sidebar {
+    background: var(--sidebar-bg);
+    color: var(--sidebar-text);
+    padding: 1.5rem 1rem;
+    display: flex;
+    flex-direction: column;
+    justify-content: space-between;
+}
+
+.brand {
+    display: flex;
+    align-items: center;
+    gap: 0.75rem;
+    padding: 0 0.5rem 1.5rem;
+    border-bottom: 1px solid rgba(255, 255, 255, 0.08);
+}
+
+.brand-mark {
+    width: 40px;
+    height: 40px;
+    border-radius: 10px;
+    background: var(--primary);
+    color: #fff;
+    font-weight: 700;
+    display: grid;
+    place-items: center;
+    letter-spacing: 0.5px;
+}
+
+.brand-title {
+    font-size: 1.1rem;
+    font-weight: 700;
+    color: #fff;
+}
+
+.brand-sub {
+    font-size: 0.75rem;
+    color: #94a3b8;
+}
+
+.nav-menu {
+    margin-top: 1.25rem;
+    display: flex;
+    flex-direction: column;
+    gap: 0.35rem;
+    flex: 1;
+}
+
+.nav-section-label {
+    font-size: 0.7rem;
+    text-transform: uppercase;
+    letter-spacing: 0.08em;
+    color: #64748b;
+    padding: 0.9rem 0.65rem 0.25rem;
+}
+
+.nav-item {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    padding: 0.65rem 0.75rem;
+    border-radius: 8px;
+    color: var(--sidebar-text);
+    text-decoration: none;
+    background: transparent;
+    border: none;
+    font: inherit;
+    font-size: 0.9rem;
+    cursor: pointer;
+    text-align: left;
+    transition: background 0.15s ease;
+}
+
+.nav-item:hover {
+    background: rgba(255, 255, 255, 0.07);
+}
+
+.nav-item.active {
+    background: var(--primary);
+    color: #fff;
+    font-weight: 600;
+}
+
+.badge {
+    font-size: 0.7rem;
+    padding: 0.15rem 0.45rem;
+    border-radius: 999px;
+    font-weight: 600;
+}
+
+.badge-active {
+    background: rgba(255, 255, 255, 0.2);
+    color: #fff;
+}
+
+.badge-queued {
+    background: rgba(148, 163, 184, 0.16);
+    color: #94a3b8;
+}
+
+.badge-api {
+    background: rgba(56, 189, 248, 0.2);
+    color: #7dd3fc;
+}
+
+.sidebar-footer {
+    border-top: 1px solid rgba(255, 255, 255, 0.08);
+    padding-top: 1rem;
+    font-size: 0.78rem;
+}
+
+.gantt-pill {
+    background: rgba(13, 148, 136, 0.2);
+    color: #5eead4;
+    padding: 0.35rem 0.6rem;
+    border-radius: 6px;
+    font-weight: 600;
+    margin-bottom: 0.4rem;
+}
+
+.version-text {
+    color: #64748b;
+    padding-left: 0.15rem;
+}
+
+.main-content {
+    padding: 1.75rem 2rem;
+    display: flex;
+    flex-direction: column;
+    gap: 1.35rem;
+    max-width: 1400px;
+}
+
+.topbar {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    gap: 1rem;
+    flex-wrap: wrap;
+}
+
+.topbar h1 {
+    font-size: 1.5rem;
+    font-weight: 700;
+}
+
+.subtitle {
+    color: var(--muted);
+    font-size: 0.9rem;
+}
+
+.topbar-actions {
+    display: flex;
+    align-items: center;
+    gap: 0.75rem;
+}
+
+.security-chip {
+    background: var(--ok-bg);
+    color: var(--ok-text);
+    font-size: 0.8rem;
+    font-weight: 600;
+    padding: 0.45rem 0.8rem;
+    border-radius: 999px;
+}
+
+.btn-primary {
+    background: var(--primary);
+    color: #fff;
+    border: none;
+    padding: 0.55rem 1rem;
+    border-radius: 8px;
+    font-weight: 600;
+    cursor: pointer;
+    font-size: 0.88rem;
+}
+
+.btn-primary:hover {
+    background: var(--primary-dark);
+}
+
+.banner {
+    background: var(--info-bg);
+    color: var(--info-text);
+    padding: 0.85rem 1rem;
+    border-radius: var(--radius);
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    gap: 1rem;
+    font-size: 0.9rem;
+}
+
+.banner.hidden {
+    display: none;
+}
+
+.banner-close {
+    background: transparent;
+    border: none;
+    font-size: 1.25rem;
+    color: inherit;
+    cursor: pointer;
+}
+
+.kpi-grid {
+    display: grid;
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+    gap: 1rem;
+}
+
+.kpi-card {
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: var(--radius);
+    padding: 1.15rem 1.25rem;
+}
+
+.kpi-label {
+    font-size: 0.82rem;
+    color: var(--muted);
+    font-weight: 600;
+}
+
+.kpi-value {
+    font-size: 1.65rem;
+    font-weight: 700;
+    margin: 0.35rem 0 0.25rem;
+}
+
+.kpi-meta {
+    font-size: 0.8rem;
+    color: var(--muted);
+}
+
+.split-grid {
+    display: grid;
+    grid-template-columns: 1.1fr 0.9fr;
+    gap: 1rem;
+}
+
+.panel {
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: var(--radius);
+    padding: 1.25rem;
+}
+
+.panel-header {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    gap: 1rem;
+    margin-bottom: 1rem;
+}
+
+.panel-header h2 {
+    font-size: 1.05rem;
+    font-weight: 700;
+}
+
+.panel-sub {
+    font-size: 0.82rem;
+    color: var(--muted);
+}
+
+.panel-tag {
+    font-size: 0.75rem;
+    font-weight: 600;
+    padding: 0.25rem 0.6rem;
+    border-radius: 999px;
+    background: var(--bg);
+    color: var(--muted);
+}
+
+.tag-secure {
+    background: var(--ok-bg);
+    color: var(--ok-text);
+}
+
+.status-bars {
+    display: flex;
+    flex-direction: column;
+    gap: 0.75rem;
+}
+
+.status-bar-row {
+    display: grid;
+    grid-template-columns: 110px 1fr 40px;
+    align-items: center;
+    gap: 0.75rem;
+    font-size: 0.86rem;
+}
+
+.bar-track {
+    height: 10px;
+    background: var(--bg);
+    border-radius: 999px;
+    overflow: hidden;
+}
+
+.bar-fill {
+    height: 100%;
+    background: var(--primary);
+    border-radius: 999px;
+}
+
+.security-list {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 0.65rem 1rem;
+    font-size: 0.84rem;
+}
+
+.security-item {
+    background: var(--bg);
+    padding: 0.55rem 0.75rem;
+    border-radius: 8px;
+}
+
+.security-item dt {
+    color: var(--muted);
+    font-size: 0.74rem;
+}
+
+.security-item dd {
+    font-weight: 600;
+    margin-top: 0.1rem;
+    word-break: break-word;
+}
+
+.table-header {
+    flex-wrap: wrap;
+}
+
+.filter-controls {
+    display: flex;
+    gap: 0.6rem;
+    flex-wrap: wrap;
+}
+
+.filter-controls input,
+.filter-controls select {
+    padding: 0.48rem 0.75rem;
+    border: 1px solid var(--border);
+    border-radius: 8px;
+    font: inherit;
+    font-size: 0.86rem;
+    background: #fff;
+}
+
+.table-wrap {
+    overflow-x: auto;
+}
+
+table {
+    width: 100%;
+    border-collapse: collapse;
+    font-size: 0.88rem;
+}
+
+th, td {
+    text-align: left;
+    padding: 0.75rem 0.65rem;
+    border-bottom: 1px solid var(--border);
+}
+
+th {
+    color: var(--muted);
+    font-weight: 600;
+    font-size: 0.78rem;
+    text-transform: uppercase;
+    letter-spacing: 0.04em;
+}
+
+.empty-cell {
+    text-align: center;
+    color: var(--muted);
+    padding: 1.5rem;
+}
+
+.pill {
+    display: inline-block;
+    padding: 0.2rem 0.6rem;
+    border-radius: 999px;
+    font-size: 0.76rem;
+    font-weight: 600;
+}
+
+.pill-Menunggu { background: var(--warn-bg); color: var(--warn-text); }
+.pill-Dikonfirmasi { background: var(--info-bg); color: var(--info-text); }
+.pill-Berjalan { background: var(--accent-soft); color: var(--primary-dark); }
+.pill-Selesai { background: var(--ok-bg); color: var(--ok-text); }
+.pill-Dibatalkan { background: var(--danger-bg); color: var(--danger-text); }
+
+.pill-Tersedia { background: var(--ok-bg); color: var(--ok-text); }
+.pill-Disewa { background: var(--info-bg); color: var(--info-text); }
+.pill-Perawatan { background: var(--warn-bg); color: var(--warn-text); }
+
+@media (max-width: 1024px) {
+    .app-shell { grid-template-columns: 1fr; }
+    .kpi-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+    .split-grid { grid-template-columns: 1fr; }
+}
+
+@media (max-width: 600px) {
+    .kpi-grid { grid-template-columns: 1fr; }
+    .security-list { grid-template-columns: 1fr; }
+}
