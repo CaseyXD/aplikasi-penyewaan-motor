@@ -20,3 +20,5 @@ data/*.db-journal
 # Logs
 logs/
 *.log
+
+.venv/
