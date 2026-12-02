@@ -1,4 +1,4 @@
-"""Planned API endpoints per Proposal PDF (F-01..F-09) — awaiting Gantt Chart progression."""
+"""Planned API endpoints per Proposal PDF (F-07..F-09) — awaiting Gantt Chart progression."""
 
 from __future__ import annotations
 
@@ -14,20 +14,10 @@ def _planned_response(feature_code: str, wp_code: str, title: str) -> JSONRespon
         content={
             "error": {
                 "code": "MODULE_IN_GANTT_QUEUE",
-                "message": f"Fitur {feature_code} ({title}) dijadwalkan pada Work Package {wp_code}. Saat ini fokus pada Admin Home/Dashboard (F-10).",
+                "message": f"Fitur {feature_code} ({title}) dijadwalkan pada Work Package {wp_code}.",
             }
         },
     )
-
-
-@router.get("/motors", summary="F-01/F-02 Katalog & Pencarian Motor (Planned WP 3.1.1)")
-async def planned_catalog() -> JSONResponse:
-    return _planned_response("F-01/F-02", "3.1.1", "Katalog & Pencarian Motor")
-
-
-@router.get("/bookings", summary="F-05/F-06 Pemesanan & Riwayat (Planned WP 3.1.2)")
-async def planned_bookings() -> JSONResponse:
-    return _planned_response("F-05/F-06", "3.1.2", "Pemesanan & Penyewaan")
 
 
 @router.post("/auth/login", summary="F-07 Autentikasi & Hak Akses (Planned WP 3.3.1)")

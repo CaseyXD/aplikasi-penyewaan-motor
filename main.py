@@ -13,6 +13,8 @@ from fastapi.staticfiles import StaticFiles
 
 from app.config import APP_NAME, APP_VERSION, HOST, PORT
 from app.routers.admin_dashboard import router as admin_dashboard_router
+from app.routers.bookings import router as bookings_router
+from app.routers.catalog import router as catalog_router
 from app.routers.placeholders import router as placeholders_router
 from app.schema import init_db
 from app.security import RateLimitMiddleware, SecurityHeadersMiddleware
@@ -46,6 +48,8 @@ app.mount("/static", StaticFiles(directory=str(BASE_DIR / "static")), name="stat
 
 # Routers
 app.include_router(admin_dashboard_router)
+app.include_router(catalog_router)
+app.include_router(bookings_router)
 app.include_router(placeholders_router)
 
 

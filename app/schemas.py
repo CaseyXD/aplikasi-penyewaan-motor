@@ -2,11 +2,18 @@
 
 from __future__ import annotations
 
-from typing import Literal
-from pydantic import BaseModel, Field
+import re
+from datetime import date
+from typing import Literal, Optional
+
+from pydantic import BaseModel, Field, field_validator, model_validator
 
 BookingStatus = Literal["Menunggu", "Dikonfirmasi", "Berjalan", "Selesai", "Dibatalkan"]
 MotorStatus = Literal["Tersedia", "Disewa", "Perawatan"]
+TransmissionType = Literal["Automatic", "Manual"]
+
+_EMAIL_RE = re.compile(r"^[^@\s]+@[^@\s]+\.[^@\s]+$")
+_PHONE_RE = re.compile(r"^[0-9+\-\s()]{8,25}$")
 
 
 class ErrorDetail(BaseModel):
@@ -85,3 +92,157 @@ class AdminDashboardResponse(BaseModel):
     fleet_overview: list[FleetOverviewItem]
     security_posture: SecurityPostureSummary
     gantt_phase_info: dict[str, str] = Field(default_factory=dict)
+
+
+# --- Fitur 11: Katalog & Pencarian Motor ---
+
+
+class MotorCategoryItem(BaseModel):
+    id: int
+    name: str
+    description: str
+
+
+class PickupLocationItem(BaseModel):
+    id: int
+    name: str
+    area: str
+    address: str
+
+
+class MotorBookedRange(BaseModel):
+    start_date: str
+    end_date: str
+    status: BookingStatus
+
+
+class MotorCatalogItem(BaseModel):
+    id: int
+    category_id: int
+    category_name: str
+    plate_number: str
+    brand: str
+    model: str
+    year: int
+    cc: int
+    transmission: TransmissionType
+    daily_rate: int
+    status: MotorStatus
+    specs_summary: str
+    available_for_dates: bool = True
+
+
+class MotorDetailResponse(MotorCatalogItem):
+    category_description: str
+    booked_ranges: list[MotorBookedRange] = Field(default_factory=list)
+
+
+class MotorFilterOptionsResponse(BaseModel):
+    categories: list[MotorCategoryItem]
+    transmissions: list[TransmissionType]
+    statuses: list[MotorStatus]
+    min_daily_rate: int
+    max_daily_rate: int
+
+
+class MotorCatalogResponse(BaseModel):
+    items: list[MotorCatalogItem]
+    total: int
+    available_count: int
+
+
+# --- Fitur 12: Pemesanan & Penyewaan ---
+
+
+class BookingCreateRequest(BaseModel):
+    customer_name: str = Field(..., min_length=2, max_length=100)
+    customer_email: str = Field(..., min_length=5, max_length=120)
+    customer_phone: str = Field(..., min_length=8, max_length=25)
+    motor_id: int = Field(..., ge=1)
+    pickup_location_id: int = Field(..., ge=1)
+    start_date: date
+    end_date: date
+    notes: str = Field(default="", max_length=300)
+
+    @field_validator("customer_name")
+    @classmethod
+    def validate_name(cls, value: str) -> str:
+        cleaned = value.strip()
+        if len(cleaned) < 2:
+            raise ValueError("Nama pelanggan minimal 2 karakter.")
+        return cleaned
+
+    @field_validator("customer_email")
+    @classmethod
+    def validate_email(cls, value: str) -> str:
+        cleaned = value.strip().lower()
+        if not _EMAIL_RE.match(cleaned):
+            raise ValueError("Format email tidak valid.")
+        return cleaned
+
+    @field_validator("customer_phone")
+    @classmethod
+    def validate_phone(cls, value: str) -> str:
+        cleaned = value.strip()
+        if not _PHONE_RE.match(cleaned):
+            raise ValueError("Format nomor telepon tidak valid.")
+        return cleaned
+
+    @field_validator("notes")
+    @classmethod
+    def clean_notes(cls, value: str) -> str:
+        return value.strip()
+
+    @model_validator(mode="after")
+    def validate_date_range(self) -> "BookingCreateRequest":
+        if self.end_date <= self.start_date:
+            raise ValueError("Tanggal selesai harus setelah tanggal mulai.")
+        if (self.end_date - self.start_date).days > 60:
+            raise ValueError("Durasi sewa maksimal 60 hari per pemesanan.")
+        return self
+
+
+class BookingCancelRequest(BaseModel):
+    customer_email: str = Field(..., min_length=5, max_length=120)
+    reason: Optional[str] = Field(default="", max_length=200)
+
+    @field_validator("customer_email")
+    @classmethod
+    def validate_email(cls, value: str) -> str:
+        cleaned = value.strip().lower()
+        if not _EMAIL_RE.match(cleaned):
+            raise ValueError("Format email tidak valid.")
+        return cleaned
+
+
+class BookingItem(BaseModel):
+    id: int
+    booking_code: str
+    customer_name: str
+    customer_email: str
+    customer_phone: str
+    motor_id: int
+    motor_name: str
+    plate_number: str
+    category_name: str
+    pickup_location_id: int
+    pickup_location: str
+    pickup_area: str
+    start_date: str
+    end_date: str
+    duration_days: int
+    daily_rate_snapshot: int
+    total_cost: int
+    status: BookingStatus
+    notes: str
+    created_at: str
+
+
+class BookingListResponse(BaseModel):
+    items: list[BookingItem]
+    total: int
+
+
+class BookingCreateResponse(BaseModel):
+    message: str
+    booking: BookingItem

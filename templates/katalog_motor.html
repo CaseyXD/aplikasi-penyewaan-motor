@@ -1,0 +1,167 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Katalog &amp; Pencarian Motor — {{ app_name }}</title>
+    <link rel="stylesheet" href="/static/css/customer.css">
+</head>
+<body>
+    <header class="topbar-nav">
+        <div class="topbar-inner">
+            <a href="/katalog" class="brand">
+                <div class="brand-mark">BR</div>
+                <div>
+                    <div class="brand-title">BaliRide</div>
+                    <div class="brand-sub">Sewa Motor Terpercaya di Bali</div>
+                </div>
+            </a>
+            <nav class="nav-links" aria-label="Navigasi Pelanggan">
+                <a href="/katalog" class="nav-link active">Katalog &amp; Cari Motor</a>
+                <a href="/pemesanan" class="nav-link">Pemesanan &amp; Penyewaan</a>
+                <a href="/admin/dashboard" class="nav-link nav-link-outline">Dashboard Admin</a>
+            </nav>
+        </div>
+    </header>
+
+    <main class="page-container">
+        <section class="hero-banner">
+            <div>
+                <h1>Katalog &amp; Pencarian Armada Motor</h1>
+                <p>Temukan motor matic, maxi scooter, klasik, hingga trail untuk menjelajahi Bali. Filter berdasarkan kategori, transmisi, tarif harian, atau cek ketersediaan sesuai tanggal sewa Anda.</p>
+            </div>
+            <span class="hero-badge" id="catalog-availability-badge">Memuat armada...</span>
+        </section>
+
+        <section class="panel" aria-label="Filter dan Pencarian Motor">
+            <div class="panel-header">
+                <div>
+                    <h2>Cari &amp; Filter Unit</h2>
+                    <p class="panel-sub">Data terhubung langsung dengan basis data armada lokal.</p>
+                </div>
+            </div>
+
+            <form id="catalog-filter-form">
+                <div class="filter-grid">
+                    <div class="field-group">
+                        <label for="filter-search">Kata Kunci (Merek / Model / Spek)</label>
+                        <input type="search" id="filter-search" maxlength="60" placeholder="Contoh: Vario, NMAX, Vespa, ABS...">
+                    </div>
+
+                    <div class="field-group">
+                        <label for="filter-category">Kategori Motor</label>
+                        <select id="filter-category">
+                            <option value="">Semua Kategori</option>
+                        </select>
+                    </div>
+
+                    <div class="field-group">
+                        <label for="filter-transmission">Transmisi</label>
+                        <select id="filter-transmission">
+                            <option value="">Semua Transmisi</option>
+                            <option value="Automatic">Automatic (Matic)</option>
+                            <option value="Manual">Manual</option>
+                        </select>
+                    </div>
+
+                    <div class="field-group">
+                        <label for="filter-max-rate">Tarif Maksimal / Hari</label>
+                        <select id="filter-max-rate">
+                            <option value="">Semua Tarif</option>
+                            <option value="100000">Maks. Rp 100.000 / hari</option>
+                            <option value="150000">Maks. Rp 150.000 / hari</option>
+                            <option value="200000">Maks. Rp 200.000 / hari</option>
+                            <option value="250000">Maks. Rp 250.000 / hari</option>
+                        </select>
+                    </div>
+
+                    <div class="field-group">
+                        <label for="filter-start-date">Cek Tanggal Mulai</label>
+                        <input type="date" id="filter-start-date">
+                    </div>
+
+                    <div class="field-group">
+                        <label for="filter-end-date">Cek Tanggal Selesai</label>
+                        <input type="date" id="filter-end-date">
+                    </div>
+
+                    <div class="field-group">
+                        <label for="filter-status">Status Unit</label>
+                        <select id="filter-status">
+                            <option value="">Semua Status</option>
+                            <option value="Tersedia">Tersedia</option>
+                            <option value="Disewa">Disewa</option>
+                            <option value="Perawatan">Perawatan</option>
+                        </select>
+                    </div>
+
+                    <div class="field-group">
+                        <label for="filter-sort">Urutkan</label>
+                        <select id="filter-sort">
+                            <option value="popular">Paling Siap &amp; Terjangkau</option>
+                            <option value="price_asc">Harga Termurah</option>
+                            <option value="price_desc">Harga Termahal</option>
+                            <option value="cc_desc">Kapasitas CC Terbesar</option>
+                            <option value="year_desc">Tahun Terbaru</option>
+                        </select>
+                    </div>
+                </div>
+
+                <div class="filter-actions">
+                    <label class="checkbox-label">
+                        <input type="checkbox" id="filter-only-available">
+                        <span>Hanya tampilkan motor yang tersedia</span>
+                    </label>
+                    <div class="btn-row">
+                        <button type="button" id="reset-filters-btn" class="btn-secondary">Reset Filter</button>
+                        <button type="submit" class="btn-primary">Terapkan Pencarian</button>
+                    </div>
+                </div>
+            </form>
+        </section>
+
+        <div id="catalog-alert" class="alert alert-error hidden" role="alert"></div>
+
+        <section class="results-bar">
+            <div class="results-count" id="results-count">Memuat daftar motor...</div>
+            <a href="/pemesanan" class="btn-secondary">Lanjut ke Halaman Pemesanan &rarr;</a>
+        </section>
+
+        <section id="motor-grid" class="motor-grid" aria-live="polite">
+            <div class="panel empty-state">Memuat katalog motor...</div>
+        </section>
+    </main>
+
+    <div id="motor-detail-modal" class="modal-backdrop hidden" role="dialog" aria-modal="true" aria-labelledby="modal-motor-title">
+        <div class="modal-card">
+            <div class="modal-header">
+                <div>
+                    <span class="category-tag" id="modal-category">-</span>
+                    <h2 id="modal-motor-title" class="motor-title">-</h2>
+                    <div class="motor-plate" id="modal-motor-plate">-</div>
+                </div>
+                <button type="button" id="modal-close-btn" class="modal-close" aria-label="Tutup">&times;</button>
+            </div>
+
+            <dl class="detail-dl" id="modal-detail-list"></dl>
+
+            <div>
+                <h3 style="font-size: 0.92rem; margin-bottom: 0.25rem;">Spesifikasi &amp; Kelengkapan</h3>
+                <p id="modal-specs" class="motor-specs">-</p>
+            </div>
+
+            <div>
+                <h3 style="font-size: 0.92rem; margin-bottom: 0.25rem;">Jadwal Sudah Terpesan</h3>
+                <div id="modal-booked-ranges" class="schedule-list"></div>
+            </div>
+
+            <div class="btn-row" style="justify-content: flex-end;">
+                <button type="button" id="modal-cancel-btn" class="btn-secondary">Tutup</button>
+                <a href="/pemesanan" id="modal-book-link" class="btn-primary">Sewa Motor Ini</a>
+            </div>
+        </div>
+    </div>
+
+    <script src="/static/js/katalog_motor.js"></script>
+</body>
+</html>

@@ -1,0 +1,205 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Pemesanan &amp; Penyewaan Motor — {{ app_name }}</title>
+    <link rel="stylesheet" href="/static/css/customer.css">
+</head>
+<body>
+    <header class="topbar-nav">
+        <div class="topbar-inner">
+            <a href="/katalog" class="brand">
+                <div class="brand-mark">BR</div>
+                <div>
+                    <div class="brand-title">BaliRide</div>
+                    <div class="brand-sub">Sewa Motor Terpercaya di Bali</div>
+                </div>
+            </a>
+            <nav class="nav-links" aria-label="Navigasi Pelanggan">
+                <a href="/katalog" class="nav-link">Katalog &amp; Cari Motor</a>
+                <a href="/pemesanan" class="nav-link active">Pemesanan &amp; Penyewaan</a>
+                <a href="/admin/dashboard" class="nav-link nav-link-outline">Dashboard Admin</a>
+            </nav>
+        </div>
+    </header>
+
+    <main class="page-container">
+        <section class="hero-banner">
+            <div>
+                <h1>Pemesanan &amp; Penyewaan Motor</h1>
+                <p>Lengkapi formulir penyewaan untuk memesan unit pilihan Anda, pantau status kode booking, dan kelola pesanan yang masih menunggu konfirmasi.</p>
+            </div>
+            <a href="/katalog" class="btn-secondary">&larr; Kembali ke Katalog Motor</a>
+        </section>
+
+        <section class="booking-layout">
+            <article class="panel">
+                <div class="panel-header">
+                    <div>
+                        <h2>Formulir Pemesanan Baru</h2>
+                        <p class="panel-sub">Total biaya dihitung otomatis berdasarkan tarif unit dan durasi sewa.</p>
+                    </div>
+                </div>
+
+                <div id="booking-feedback" class="alert hidden" role="status"></div>
+
+                <form id="booking-form" class="form-stack" data-preselected-motor="{{ preselected_motor_id or '' }}">
+                    <div class="field-group">
+                        <label for="motor-select">Pilih Unit Motor *</label>
+                        <select id="motor-select" required>
+                            <option value="">Memuat daftar motor...</option>
+                        </select>
+                    </div>
+
+                    <div id="selected-motor-card" class="summary-box">
+                        <div class="summary-row">
+                            <span>Unit Terpilih</span>
+                            <strong id="preview-motor-name">-</strong>
+                        </div>
+                        <div class="summary-row">
+                            <span>Spesifikasi</span>
+                            <span id="preview-motor-specs">-</span>
+                        </div>
+                        <div class="summary-row">
+                            <span>Status Armada</span>
+                            <span id="preview-motor-status">-</span>
+                        </div>
+                        <div>
+                            <div style="font-size: 0.8rem; color: var(--muted); margin-top: 0.25rem;">Jadwal aktif pada unit ini:</div>
+                            <div id="preview-booked-ranges" class="schedule-list"></div>
+                        </div>
+                    </div>
+
+                    <div id="date-conflict-alert" class="alert alert-warn hidden" role="alert"></div>
+
+                    <div class="form-grid-2">
+                        <div class="field-group">
+                            <label for="start-date">Tanggal Mulai Sewa *</label>
+                            <input type="date" id="start-date" required>
+                        </div>
+                        <div class="field-group">
+                            <label for="end-date">Tanggal Selesai Sewa *</label>
+                            <input type="date" id="end-date" required>
+                        </div>
+                    </div>
+
+                    <div class="field-group">
+                        <label for="pickup-select">Lokasi Pengambilan di Bali *</label>
+                        <select id="pickup-select" required>
+                            <option value="">Memuat lokasi pengambilan...</option>
+                        </select>
+                    </div>
+
+                    <div class="form-grid-2">
+                        <div class="field-group">
+                            <label for="customer-name">Nama Lengkap Penyewa *</label>
+                            <input type="text" id="customer-name" minlength="2" maxlength="100" placeholder="Nama sesuai KTP / Paspor" required>
+                        </div>
+                        <div class="field-group">
+                            <label for="customer-phone">No. Telepon / WhatsApp *</label>
+                            <input type="tel" id="customer-phone" minlength="8" maxlength="25" placeholder="081234567890" required>
+                        </div>
+                    </div>
+
+                    <div class="field-group">
+                        <label for="customer-email">Email Aktif *</label>
+                        <input type="email" id="customer-email" maxlength="120" placeholder="nama@email.com" required>
+                    </div>
+
+                    <div class="field-group">
+                        <label for="booking-notes">Catatan Tambahan (Opsional)</label>
+                        <textarea id="booking-notes" rows="2" maxlength="300" placeholder="Contoh: Minta 2 helm ukuran M &amp; L, tambah jas hujan, atau jam pengantaran..."></textarea>
+                    </div>
+
+                    <div class="summary-box">
+                        <div class="summary-row">
+                            <span>Tarif Harian</span>
+                            <strong id="calc-daily-rate">Rp 0</strong>
+                        </div>
+                        <div class="summary-row">
+                            <span>Durasi Sewa</span>
+                            <strong id="calc-duration">0 hari</strong>
+                        </div>
+                        <div class="summary-row summary-total">
+                            <span>Estimasi Total Biaya</span>
+                            <span id="calc-total-cost">Rp 0</span>
+                        </div>
+                    </div>
+
+                    <button type="submit" id="submit-booking-btn" class="btn-primary">Ajukan Pemesanan Sekarang</button>
+                </form>
+            </article>
+
+            <article class="panel">
+                <div class="panel-header">
+                    <div>
+                        <h2>Lacak &amp; Riwayat Penyewaan</h2>
+                        <p class="panel-sub">Cari menggunakan kode booking (BR-...), nama, atau email Anda.</p>
+                    </div>
+                    <button type="button" id="refresh-bookings-btn" class="btn-secondary">Muat Ulang</button>
+                </div>
+
+                <div class="form-grid-2" style="margin-bottom: 1rem;">
+                    <div class="field-group">
+                        <label for="booking-search-input">Cari Kode Booking / Pelanggan</label>
+                        <input type="search" id="booking-search-input" maxlength="80" placeholder="BR-202612... atau email">
+                    </div>
+                    <div class="field-group">
+                        <label for="booking-status-filter">Filter Status</label>
+                        <select id="booking-status-filter">
+                            <option value="">Semua Status</option>
+                            <option value="Menunggu">Menunggu</option>
+                            <option value="Dikonfirmasi">Dikonfirmasi</option>
+                            <option value="Berjalan">Berjalan</option>
+                            <option value="Selesai">Selesai</option>
+                            <option value="Dibatalkan">Dibatalkan</option>
+                        </select>
+                    </div>
+                </div>
+
+                <div id="cancel-panel" class="cancel-box hidden">
+                    <div style="display:flex; justify-content:space-between; align-items:center;">
+                        <strong id="cancel-target-title">Batalkan Pesanan</strong>
+                        <button type="button" id="cancel-box-close" class="modal-close" aria-label="Tutup">&times;</button>
+                    </div>
+                    <p style="font-size:0.83rem; color:var(--muted);">Masukkan email yang digunakan saat memesan untuk mengonfirmasi pembatalan.</p>
+                    <form id="cancel-booking-form" class="form-stack">
+                        <input type="hidden" id="cancel-booking-code">
+                        <div class="field-group">
+                            <label for="cancel-email-input">Email Pemesan *</label>
+                            <input type="email" id="cancel-email-input" required placeholder="Email sesuai pesanan">
+                        </div>
+                        <div class="field-group">
+                            <label for="cancel-reason-input">Alasan Pembatalan (Opsional)</label>
+                            <input type="text" id="cancel-reason-input" maxlength="200" placeholder="Contoh: Perubahan jadwal penerbangan">
+                        </div>
+                        <div id="cancel-feedback" class="alert hidden" role="alert"></div>
+                        <div class="btn-row">
+                            <button type="submit" class="btn-danger-outline">Konfirmasi Pembatalan</button>
+                        </div>
+                    </form>
+                </div>
+
+                <div class="table-wrap">
+                    <table>
+                        <thead>
+                            <tr>
+                                <th>Kode &amp; Tanggal</th>
+                                <th>Unit &amp; Lokasi</th>
+                                <th>Total</th>
+                                <th>Status &amp; Aksi</th>
+                            </tr>
+                        </thead>
+                        <tbody id="customer-bookings-tbody">
+                            <tr><td colspan="4" class="empty-state">Memuat daftar penyewaan...</td></tr>
+                        </tbody>
+                    </table>
+                </div>
+            </article>
+        </section>
+    </main>
+
+    <script src="/static/js/pemesanan.js"></script>
+</body>
+</html>
