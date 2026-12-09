@@ -27,3 +27,8 @@ RATE_LIMIT_WINDOW_SECONDS: int = int(os.getenv("RATE_LIMIT_WINDOW_SECONDS", "60"
 
 HOST: str = os.getenv("APP_HOST", "127.0.0.1")
 PORT: int = int(os.getenv("APP_PORT", "8000"))
+
+# Active buyer demo profile (User Pembeli)
+DEFAULT_BUYER_USERNAME: str = "Krishna_KC"
+DEFAULT_BUYER_EMAIL: str = "krishna_kc@baliride.id"
+DEFAULT_BUYER_PHONE: str = "081234567891"

@@ -246,3 +246,29 @@ class BookingListResponse(BaseModel):
 class BookingCreateResponse(BaseModel):
     message: str
     booking: BookingItem
+
+
+class BookingUpdateRequest(BaseModel):
+    motor_id: int = Field(..., ge=1)
+    pickup_location_id: int = Field(..., ge=1)
+    start_date: date
+    end_date: date
+    notes: str = Field(default="", max_length=300)
+
+    @field_validator("notes")
+    @classmethod
+    def clean_notes(cls, value: str) -> str:
+        return value.strip()
+
+    @model_validator(mode="after")
+    def validate_date_range(self) -> "BookingUpdateRequest":
+        if self.end_date <= self.start_date:
+            raise ValueError("Tanggal selesai harus setelah tanggal mulai.")
+        if (self.end_date - self.start_date).days > 60:
+            raise ValueError("Durasi sewa maksimal 60 hari per pemesanan.")
+        return self
+
+
+class BookingDeleteResponse(BaseModel):
+    message: str
+    booking_code: str

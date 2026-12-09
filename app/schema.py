@@ -4,7 +4,12 @@ from __future__ import annotations
 
 from pathlib import Path
 
-from app.config import DB_PATH
+from app.config import (
+    DB_PATH,
+    DEFAULT_BUYER_EMAIL,
+    DEFAULT_BUYER_PHONE,
+    DEFAULT_BUYER_USERNAME,
+)
 from app.database import get_write_connection
 from app.security import hash_password
 
@@ -99,8 +104,26 @@ def init_db(db_path: Path = DB_PATH) -> None:
     with get_write_connection(db_path) as conn:
         conn.executescript(SCHEMA_SQL)
 
+        buyer_exists = conn.execute(
+            "SELECT 1 FROM users WHERE LOWER(email) = LOWER(?)",
+            (DEFAULT_BUYER_EMAIL,),
+        ).fetchone()
+        if buyer_exists is None:
+            conn.execute(
+                """
+                INSERT INTO users (full_name, email, phone, password_hash, role, is_active)
+                VALUES (?, ?, ?, ?, 'customer', 1)
+                """,
+                (
+                    DEFAULT_BUYER_USERNAME,
+                    DEFAULT_BUYER_EMAIL,
+                    DEFAULT_BUYER_PHONE,
+                    hash_password("PembeliBali2026!"),
+                ),
+            )
+
         existing_users = conn.execute("SELECT COUNT(*) AS cnt FROM users").fetchone()["cnt"]
-        if existing_users > 0:
+        if existing_users > 1:
             return
 
         admin_hash = hash_password("AdminBali2026!")

@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import json
 import secrets
 from datetime import datetime
 from pathlib import Path
@@ -11,15 +12,24 @@ from fastapi import APIRouter, HTTPException, Query, Request, status
 from fastapi.responses import HTMLResponse
 from fastapi.templating import Jinja2Templates
 
-from app.config import APP_NAME, APP_VERSION
+from app.config import (
+    APP_NAME,
+    APP_VERSION,
+    DEFAULT_BUYER_EMAIL,
+    DEFAULT_BUYER_PHONE,
+    DEFAULT_BUYER_USERNAME,
+)
 from app.database import get_read_connection, get_write_connection
+from app.history import load_cancelled_booking_history
 from app.schemas import (
     BookingCancelRequest,
     BookingCreateRequest,
     BookingCreateResponse,
+    BookingDeleteResponse,
     BookingItem,
     BookingListResponse,
     BookingStatus,
+    BookingUpdateRequest,
     PickupLocationItem,
 )
 from app.security import hash_password
@@ -91,6 +101,9 @@ async def booking_page(
             "app_name": APP_NAME,
             "app_version": APP_VERSION,
             "preselected_motor_id": motor_id,
+            "buyer_username": DEFAULT_BUYER_USERNAME,
+            "buyer_email": DEFAULT_BUYER_EMAIL,
+            "buyer_phone": DEFAULT_BUYER_PHONE,
         },
     )
 
@@ -152,8 +165,19 @@ async def list_bookings(
 
     with get_read_connection() as conn:
         rows = conn.execute(query, params).fetchall()
+        cancelled_items = load_cancelled_booking_history(
+            conn,
+            status_filter=booking_status,
+            search=search,
+            email=email,
+        )
 
-    items = [BookingItem(**dict(row)) for row in rows]
+    db_items = [dict(row) for row in rows]
+    existing_codes = {item["booking_code"] for item in db_items}
+    merged = db_items + [c for c in cancelled_items if c["booking_code"] not in existing_codes]
+    merged.sort(key=lambda x: str(x.get("created_at", "")), reverse=True)
+
+    items = [BookingItem(**item) for item in merged[:50]]
     return BookingListResponse(items=items, total=len(items))
 
 
@@ -329,32 +353,33 @@ async def create_booking(
 @router.post(
     "/api/v1/bookings/{booking_code}/cancel",
     response_model=BookingItem,
-    summary="F-06 Batalkan Pemesanan Pelanggan",
+    summary="F-06 Batalkan & Hapus Pemesanan dari Database",
 )
 async def cancel_booking(
     booking_code: str,
     payload: BookingCancelRequest,
     request: Request,
 ) -> BookingItem:
-    """Allow a customer to cancel their own pending/confirmed booking using their booking email."""
+    """Cancel a pending/confirmed booking by deleting it from bookings and returning a history snapshot."""
     cleaned_code = booking_code.strip().upper()
     client_ip = request.client.host if request.client else "unknown"
 
     with get_write_connection() as conn:
         row = conn.execute(
-            """
-            SELECT b.id, b.user_id, b.status, b.notes, u.email
-            FROM bookings b
-            INNER JOIN users u ON b.user_id = u.id
-            WHERE UPPER(b.booking_code) = ?
-            """,
+            _BOOKING_SELECT + " WHERE UPPER(b.booking_code) = ?",
             (cleaned_code,),
         ).fetchone()
 
         if row is None:
             raise HTTPException(status_code=404, detail="Kode booking tidak ditemukan.")
 
-        if row["email"].lower() != payload.customer_email:
+        user_row = conn.execute(
+            "SELECT user_id FROM bookings WHERE id = ?",
+            (row["id"],),
+        ).fetchone()
+        user_id = user_row["user_id"] if user_row else None
+
+        if row["customer_email"].lower() != payload.customer_email:
             raise HTTPException(
                 status_code=403,
                 detail="Email tidak cocok dengan data pemesan untuk kode booking ini.",
@@ -375,13 +400,132 @@ async def cancel_booking(
                 else f"Dibatalkan pelanggan: {cancel_note}"
             )[:300]
 
+        snapshot = dict(row)
+        snapshot["status"] = "Dibatalkan"
+        snapshot["notes"] = updated_notes
+
+        conn.execute("DELETE FROM bookings WHERE id = ?", (row["id"],))
+
+        conn.execute(
+            """
+            INSERT INTO audit_logs (user_id, action, target_table, target_id, ip_address, details)
+            VALUES (?, ?, ?, ?, ?, ?)
+            """,
+            (
+                user_id,
+                "CANCEL_AND_DELETE_BOOKING",
+                "bookings",
+                str(row["id"]),
+                client_ip,
+                json.dumps(snapshot, ensure_ascii=False),
+            ),
+        )
+
+    return BookingItem(**snapshot)
+
+
+@router.put(
+    "/api/v1/bookings/{booking_code}",
+    response_model=BookingItem,
+    summary="F-06 Perbarui Data Pemesanan Pelanggan",
+)
+async def update_booking(
+    booking_code: str,
+    payload: BookingUpdateRequest,
+    request: Request,
+) -> BookingItem:
+    """Update motor, pickup location, rental dates, or notes for a pending/confirmed booking."""
+    cleaned_code = booking_code.strip().upper()
+    client_ip = request.client.host if request.client else "unknown"
+    start_str = payload.start_date.isoformat()
+    end_str = payload.end_date.isoformat()
+    duration_days = (payload.end_date - payload.start_date).days
+
+    with get_write_connection() as conn:
+        existing = conn.execute(
+            "SELECT id, user_id, status FROM bookings WHERE UPPER(booking_code) = ?",
+            (cleaned_code,),
+        ).fetchone()
+        if existing is None:
+            raise HTTPException(status_code=404, detail="Kode booking tidak ditemukan.")
+        if existing["status"] not in ("Menunggu", "Dikonfirmasi"):
+            raise HTTPException(
+                status_code=409,
+                detail=f"Pesanan berstatus '{existing['status']}' tidak dapat diubah.",
+            )
+
+        motor = conn.execute(
+            "SELECT id, brand, model, daily_rate, status FROM motors WHERE id = ?",
+            (payload.motor_id,),
+        ).fetchone()
+        if motor is None:
+            raise HTTPException(status_code=404, detail="Unit motor yang dipilih tidak ditemukan.")
+        if motor["status"] == "Perawatan":
+            raise HTTPException(
+                status_code=409,
+                detail="Unit motor sedang dalam perawatan dan belum dapat disewa.",
+            )
+
+        location = conn.execute(
+            "SELECT id, is_active FROM pickup_locations WHERE id = ?",
+            (payload.pickup_location_id,),
+        ).fetchone()
+        if location is None or not location["is_active"]:
+            raise HTTPException(
+                status_code=404,
+                detail="Lokasi pengambilan tidak ditemukan atau sedang nonaktif.",
+            )
+
+        conflict = conn.execute(
+            """
+            SELECT booking_code, start_date, end_date
+            FROM bookings
+            WHERE motor_id = ?
+              AND id != ?
+              AND status IN ('Menunggu', 'Dikonfirmasi', 'Berjalan')
+              AND start_date <= ?
+              AND end_date >= ?
+            LIMIT 1
+            """,
+            (payload.motor_id, existing["id"], end_str, start_str),
+        ).fetchone()
+        if conflict is not None:
+            raise HTTPException(
+                status_code=409,
+                detail=(
+                    f"Jadwal bentrok dengan pesanan {conflict['booking_code']} "
+                    f"({conflict['start_date']} s/d {conflict['end_date']})."
+                ),
+            )
+
+        daily_rate_snapshot = int(motor["daily_rate"])
+        total_cost = duration_days * daily_rate_snapshot
+
         conn.execute(
             """
             UPDATE bookings
-            SET status = 'Dibatalkan', notes = ?, updated_at = datetime('now')
+            SET motor_id = ?,
+                pickup_location_id = ?,
+                start_date = ?,
+                end_date = ?,
+                duration_days = ?,
+                daily_rate_snapshot = ?,
+                total_cost = ?,
+                notes = ?,
+                updated_at = datetime('now')
             WHERE id = ?
             """,
-            (updated_notes, row["id"]),
+            (
+                payload.motor_id,
+                payload.pickup_location_id,
+                start_str,
+                end_str,
+                duration_days,
+                daily_rate_snapshot,
+                total_cost,
+                payload.notes,
+                existing["id"],
+            ),
         )
 
         conn.execute(
@@ -390,18 +534,18 @@ async def cancel_booking(
             VALUES (?, ?, ?, ?, ?, ?)
             """,
             (
-                row["user_id"],
-                "CANCEL_BOOKING",
+                existing["user_id"],
+                "UPDATE_BOOKING",
                 "bookings",
-                str(row["id"]),
+                str(existing["id"]),
                 client_ip,
-                f"Pembatalan pesanan {cleaned_code} oleh pelanggan.",
+                f"Pembaruan pesanan {cleaned_code} ({motor['brand']} {motor['model']}, {duration_days} hari, Rp{total_cost:,}).",
             ),
         )
 
         updated_row = conn.execute(
             _BOOKING_SELECT + " WHERE b.id = ?",
-            (row["id"],),
+            (existing["id"],),
         ).fetchone()
 
     return BookingItem(**dict(updated_row))

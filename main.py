@@ -62,13 +62,20 @@ async def http_exception_handler(_request: Request, exc: HTTPException) -> JSONR
 
 
 @app.exception_handler(RequestValidationError)
-async def validation_exception_handler(_request: Request, _exc: RequestValidationError) -> JSONResponse:
+async def validation_exception_handler(_request: Request, exc: RequestValidationError) -> JSONResponse:
+    message = "Parameter permintaan tidak valid."
+    for err in exc.errors():
+        err_msg = str(err.get("msg", ""))
+        if "Tanggal selesai" in err_msg or "Durasi sewa" in err_msg:
+            message = "Mohon isi tanggal yang benar!"
+            break
+
     return JSONResponse(
         status_code=422,
         content={
             "error": {
                 "code": "VALIDATION_ERROR",
-                "message": "Parameter permintaan tidak valid.",
+                "message": message,
             }
         },
     )

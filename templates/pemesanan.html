@@ -4,7 +4,7 @@
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>Pemesanan &amp; Penyewaan Motor — {{ app_name }}</title>
-    <link rel="stylesheet" href="/static/css/customer.css">
+    <link rel="stylesheet" href="/static/css/customer.css?v=20261209-2">
 </head>
 <body>
     <header class="topbar-nav">
@@ -13,14 +13,20 @@
                 <div class="brand-mark">BR</div>
                 <div>
                     <div class="brand-title">BaliRide</div>
-                    <div class="brand-sub">Sewa Motor Terpercaya di Bali</div>
+                    <div class="brand-sub">Portal Pembeli • Sewa Motor Bali</div>
                 </div>
             </a>
-            <nav class="nav-links" aria-label="Navigasi Pelanggan">
-                <a href="/katalog" class="nav-link">Katalog &amp; Cari Motor</a>
-                <a href="/pemesanan" class="nav-link active">Pemesanan &amp; Penyewaan</a>
-                <a href="/admin/dashboard" class="nav-link nav-link-outline">Dashboard Admin</a>
+            <nav class="nav-links" aria-label="Navigasi Pembeli">
+                <a href="/katalog" class="nav-link">Katalog Motor</a>
+                <a href="/pemesanan" class="nav-link active">Pemesanan Saya</a>
             </nav>
+            <div class="buyer-pill" title="Akun Pembeli Aktif">
+                <span class="buyer-avatar">KK</span>
+                <div class="buyer-meta">
+                    <span class="buyer-name">{{ buyer_username }}</span>
+                    <span class="buyer-role">Pembeli</span>
+                </div>
+            </div>
         </div>
     </header>
 
@@ -93,18 +99,18 @@
 
                     <div class="form-grid-2">
                         <div class="field-group">
-                            <label for="customer-name">Nama Lengkap Penyewa *</label>
-                            <input type="text" id="customer-name" minlength="2" maxlength="100" placeholder="Nama sesuai KTP / Paspor" required>
+                            <label for="customer-name">Username / Nama Pembeli *</label>
+                            <input type="text" id="customer-name" minlength="2" maxlength="100" value="{{ buyer_username }}" placeholder="Nama sesuai KTP / Paspor" required>
                         </div>
                         <div class="field-group">
                             <label for="customer-phone">No. Telepon / WhatsApp *</label>
-                            <input type="tel" id="customer-phone" minlength="8" maxlength="25" placeholder="081234567890" required>
+                            <input type="tel" id="customer-phone" minlength="8" maxlength="25" value="{{ buyer_phone }}" placeholder="081234567890" required>
                         </div>
                     </div>
 
                     <div class="field-group">
                         <label for="customer-email">Email Aktif *</label>
-                        <input type="email" id="customer-email" maxlength="120" placeholder="nama@email.com" required>
+                        <input type="email" id="customer-email" maxlength="120" value="{{ buyer_email }}" placeholder="nama@email.com" required>
                     </div>
 
                     <div class="field-group">
@@ -140,22 +146,62 @@
                     <button type="button" id="refresh-bookings-btn" class="btn-secondary">Muat Ulang</button>
                 </div>
 
-                <div class="form-grid-2" style="margin-bottom: 1rem;">
+                <form id="booking-search-form" class="form-grid-2" style="margin-bottom: 1rem; align-items: end;">
                     <div class="field-group">
                         <label for="booking-search-input">Cari Kode Booking / Pelanggan</label>
                         <input type="search" id="booking-search-input" maxlength="80" placeholder="BR-202612... atau email">
                     </div>
                     <div class="field-group">
                         <label for="booking-status-filter">Filter Status</label>
-                        <select id="booking-status-filter">
-                            <option value="">Semua Status</option>
-                            <option value="Menunggu">Menunggu</option>
-                            <option value="Dikonfirmasi">Dikonfirmasi</option>
-                            <option value="Berjalan">Berjalan</option>
-                            <option value="Selesai">Selesai</option>
-                            <option value="Dibatalkan">Dibatalkan</option>
-                        </select>
+                        <div style="display:flex; gap:0.5rem;">
+                            <select id="booking-status-filter" style="flex:1;">
+                                <option value="">Semua Status</option>
+                                <option value="Menunggu">Menunggu</option>
+                                <option value="Dikonfirmasi">Dikonfirmasi</option>
+                                <option value="Berjalan">Berjalan</option>
+                                <option value="Selesai">Selesai</option>
+                                <option value="Dibatalkan">Dibatalkan</option>
+                            </select>
+                            <button type="submit" id="booking-search-btn" class="btn-primary">Cari</button>
+                        </div>
                     </div>
+                </form>
+
+                <div id="edit-panel" class="edit-box hidden">
+                    <div style="display:flex; justify-content:space-between; align-items:center;">
+                        <strong id="edit-target-title">Ubah Pesanan</strong>
+                        <button type="button" id="edit-box-close" class="modal-close" aria-label="Tutup">&times;</button>
+                    </div>
+                    <p style="font-size:0.83rem; color:var(--muted);">Perbarui unit motor, lokasi pengambilan, tanggal sewa, atau catatan langsung ke database.</p>
+                    <form id="edit-booking-form" class="form-stack">
+                        <input type="hidden" id="edit-booking-code">
+                        <div class="field-group">
+                            <label for="edit-motor-select">Unit Motor *</label>
+                            <select id="edit-motor-select" required></select>
+                        </div>
+                        <div class="field-group">
+                            <label for="edit-pickup-select">Lokasi Pengambilan *</label>
+                            <select id="edit-pickup-select" required></select>
+                        </div>
+                        <div class="form-grid-2">
+                            <div class="field-group">
+                                <label for="edit-start-date">Tanggal Mulai *</label>
+                                <input type="date" id="edit-start-date" required>
+                            </div>
+                            <div class="field-group">
+                                <label for="edit-end-date">Tanggal Selesai *</label>
+                                <input type="date" id="edit-end-date" required>
+                            </div>
+                        </div>
+                        <div class="field-group">
+                            <label for="edit-notes-input">Catatan Tambahan</label>
+                            <input type="text" id="edit-notes-input" maxlength="300" placeholder="Catatan penyewaan...">
+                        </div>
+                        <div id="edit-feedback" class="alert hidden" role="alert"></div>
+                        <div class="btn-row">
+                            <button type="submit" class="btn-primary">Simpan Perubahan</button>
+                        </div>
+                    </form>
                 </div>
 
                 <div id="cancel-panel" class="cancel-box hidden">
@@ -200,6 +246,6 @@
         </section>
     </main>
 
-    <script src="/static/js/pemesanan.js"></script>
+    <script src="/static/js/pemesanan.js?v=20261209-4"></script>
 </body>
 </html>

@@ -10,7 +10,7 @@ from fastapi import APIRouter, HTTPException, Query, Request
 from fastapi.responses import HTMLResponse
 from fastapi.templating import Jinja2Templates
 
-from app.config import APP_NAME, APP_VERSION
+from app.config import APP_NAME, APP_VERSION, DEFAULT_BUYER_USERNAME
 from app.database import get_read_connection
 from app.schemas import (
     MotorBookedRange,
@@ -48,6 +48,7 @@ async def catalog_page(request: Request) -> HTMLResponse:
         context={
             "app_name": APP_NAME,
             "app_version": APP_VERSION,
+            "buyer_username": DEFAULT_BUYER_USERNAME,
         },
     )
 

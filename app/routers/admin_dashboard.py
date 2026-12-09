@@ -17,6 +17,7 @@ from app.config import (
     RATE_LIMIT_WINDOW_SECONDS,
 )
 from app.database import get_read_connection
+from app.history import load_cancelled_booking_history
 from app.schemas import (
     AdminDashboardResponse,
     BookingStatus,
@@ -79,12 +80,13 @@ async def get_admin_dashboard_data(
             "SELECT status, COUNT(*) AS cnt FROM bookings GROUP BY status"
         ).fetchall()
         order_counts = {row["status"]: row["cnt"] for row in status_rows}
+        cancelled_history_all = load_cancelled_booking_history(conn, limit=200)
         orders_by_status = OrderStatusSummary(
             Menunggu=order_counts.get("Menunggu", 0),
             Dikonfirmasi=order_counts.get("Dikonfirmasi", 0),
             Berjalan=order_counts.get("Berjalan", 0),
             Selesai=order_counts.get("Selesai", 0),
-            Dibatalkan=order_counts.get("Dibatalkan", 0),
+            Dibatalkan=order_counts.get("Dibatalkan", 0) + len(cancelled_history_all),
         )
 
         # 2. Revenue & total orders (excluding Dibatalkan)
@@ -151,7 +153,35 @@ async def get_admin_dashboard_data(
         query += " ORDER BY b.created_at DESC, b.id DESC LIMIT 20"
         booking_rows = conn.execute(query, params).fetchall()
 
-        recent_bookings = [RecentBookingItem(**dict(row)) for row in booking_rows]
+        cancelled_filtered = load_cancelled_booking_history(
+            conn,
+            status_filter=status,
+            search=search,
+            limit=20,
+        )
+        db_items = [dict(row) for row in booking_rows]
+        existing_codes = {item["booking_code"] for item in db_items}
+        merged_recent = db_items + [
+            {
+                "id": int(c.get("id", 0)),
+                "booking_code": c["booking_code"],
+                "customer_name": c["customer_name"],
+                "customer_phone": c["customer_phone"],
+                "motor_name": c["motor_name"],
+                "plate_number": c["plate_number"],
+                "pickup_location": c["pickup_location"],
+                "start_date": c["start_date"],
+                "end_date": c["end_date"],
+                "duration_days": int(c["duration_days"]),
+                "total_cost": int(c["total_cost"]),
+                "status": "Dibatalkan",
+                "created_at": str(c.get("created_at", "")),
+            }
+            for c in cancelled_filtered
+            if c["booking_code"] not in existing_codes
+        ]
+        merged_recent.sort(key=lambda x: str(x.get("created_at", "")), reverse=True)
+        recent_bookings = [RecentBookingItem(**item) for item in merged_recent[:20]]
 
         # 6. Fleet overview
         motor_rows = conn.execute(
@@ -177,7 +207,7 @@ async def get_admin_dashboard_data(
         audit_count = conn.execute("SELECT COUNT(*) AS cnt FROM audit_logs").fetchone()["cnt"]
 
         kpi = DashboardKPI(
-            total_orders=rev_row["total_orders"],
+            total_orders=rev_row["total_orders"] + len(cancelled_history_all),
             active_orders=orders_by_status.Berjalan + orders_by_status.Dikonfirmasi,
             pending_orders=orders_by_status.Menunggu,
             total_revenue_idr=rev_row["total_revenue"],

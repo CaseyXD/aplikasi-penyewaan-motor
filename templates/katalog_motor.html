@@ -4,7 +4,7 @@
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>Katalog &amp; Pencarian Motor — {{ app_name }}</title>
-    <link rel="stylesheet" href="/static/css/customer.css">
+    <link rel="stylesheet" href="/static/css/customer.css?v=20261209-2">
 </head>
 <body>
     <header class="topbar-nav">
@@ -13,14 +13,20 @@
                 <div class="brand-mark">BR</div>
                 <div>
                     <div class="brand-title">BaliRide</div>
-                    <div class="brand-sub">Sewa Motor Terpercaya di Bali</div>
+                    <div class="brand-sub">Portal Pembeli • Sewa Motor Bali</div>
                 </div>
             </a>
-            <nav class="nav-links" aria-label="Navigasi Pelanggan">
-                <a href="/katalog" class="nav-link active">Katalog &amp; Cari Motor</a>
-                <a href="/pemesanan" class="nav-link">Pemesanan &amp; Penyewaan</a>
-                <a href="/admin/dashboard" class="nav-link nav-link-outline">Dashboard Admin</a>
+            <nav class="nav-links" aria-label="Navigasi Pembeli">
+                <a href="/katalog" class="nav-link active">Katalog Motor</a>
+                <a href="/pemesanan" class="nav-link">Pemesanan Saya</a>
             </nav>
+            <div class="buyer-pill" title="Akun Pembeli Aktif">
+                <span class="buyer-avatar">KK</span>
+                <div class="buyer-meta">
+                    <span class="buyer-name">{{ buyer_username }}</span>
+                    <span class="buyer-role">Pembeli</span>
+                </div>
+            </div>
         </div>
     </header>
 
@@ -162,6 +168,6 @@
         </div>
     </div>
 
-    <script src="/static/js/katalog_motor.js"></script>
+    <script src="/static/js/katalog_motor.js?v=20261209-2"></script>
 </body>
 </html>

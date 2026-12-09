@@ -183,3 +183,79 @@ def test_booking_validation_conflict_creation_and_cancellation():
                     uid = user_row["id"]
                     conn.execute("DELETE FROM audit_logs WHERE user_id = ?", (uid,))
                     conn.execute("DELETE FROM users WHERE id = ?", (uid,))
+
+
+def test_buyer_navbar_krishna_kc_and_booking_update_delete():
+    created_code = None
+    with TestClient(app) as client:
+        cat_html = client.get("/katalog").text
+        assert "Krishna_KC" in cat_html
+        assert "/pemesanan" in cat_html
+        assert "/admin/dashboard" not in cat_html
+
+        book_html = client.get("/pemesanan").text
+        assert "Krishna_KC" in book_html
+        assert "/katalog" in book_html
+        assert "/admin/dashboard" not in book_html
+
+        try:
+            # 1. Create booking as Krishna_KC
+            create_res = client.post(
+                "/api/v1/bookings",
+                json={
+                    "customer_name": "Krishna_KC",
+                    "customer_email": "krishna_kc@baliride.id",
+                    "customer_phone": "081234567891",
+                    "motor_id": 2,
+                    "pickup_location_id": 1,
+                    "start_date": "2027-03-10",
+                    "end_date": "2027-03-12",
+                    "notes": "Demo awal",
+                },
+            )
+            assert create_res.status_code == 201
+            created_code = create_res.json()["booking"]["booking_code"]
+
+            # 2. Update booking (change motor & duration -> cost recalculated)
+            update_res = client.put(
+                f"/api/v1/bookings/{created_code}",
+                json={
+                    "motor_id": 7,
+                    "pickup_location_id": 2,
+                    "start_date": "2027-03-10",
+                    "end_date": "2027-03-14",
+                    "notes": "Diubah ke CRF 4 hari",
+                },
+            )
+            assert update_res.status_code == 200
+            updated = update_res.json()
+            assert updated["motor_id"] == 7
+            assert updated["duration_days"] == 4
+            assert updated["total_cost"] == 4 * 175000
+            assert updated["notes"] == "Diubah ke CRF 4 hari"
+
+            # 3. Cancel booking (deletes from DB, returns Dibatalkan snapshot for UI history)
+            cancel_res = client.post(
+                f"/api/v1/bookings/{created_code}/cancel",
+                json={"customer_email": "krishna_kc@baliride.id", "reason": "Batal demo"},
+            )
+            assert cancel_res.status_code == 200
+            assert cancel_res.json()["status"] == "Dibatalkan"
+
+            # Verify it is deleted from bookings table (direct lookup returns 404)
+            get_after = client.get(f"/api/v1/bookings/{created_code}")
+            assert get_after.status_code == 404
+
+            # Verify it STILL appears as Dibatalkan history in both buyer list & admin dashboard
+            buyer_hist = client.get("/api/v1/bookings", params={"search": created_code})
+            assert buyer_hist.status_code == 200
+            assert any(b["booking_code"] == created_code and b["status"] == "Dibatalkan" for b in buyer_hist.json()["items"])
+
+            admin_hist = client.get("/api/v1/admin/dashboard", params={"search": created_code})
+            assert admin_hist.status_code == 200
+            assert any(b["booking_code"] == created_code and b["status"] == "Dibatalkan" for b in admin_hist.json()["recent_bookings"])
+        finally:
+            if created_code:
+                with get_write_connection() as conn:
+                    conn.execute("DELETE FROM bookings WHERE booking_code = ?", (created_code,))
+                    conn.execute("DELETE FROM audit_logs WHERE details LIKE ?", (f"%{created_code}%",))

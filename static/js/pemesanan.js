@@ -28,6 +28,7 @@
         calcDuration: document.getElementById("calc-duration"),
         calcTotal: document.getElementById("calc-total-cost"),
         bookingsTbody: document.getElementById("customer-bookings-tbody"),
+        searchForm: document.getElementById("booking-search-form"),
         searchInput: document.getElementById("booking-search-input"),
         statusFilter: document.getElementById("booking-status-filter"),
         refreshBtn: document.getElementById("refresh-bookings-btn"),
@@ -39,10 +40,22 @@
         cancelEmail: document.getElementById("cancel-email-input"),
         cancelReason: document.getElementById("cancel-reason-input"),
         cancelFeedback: document.getElementById("cancel-feedback"),
+        editPanel: document.getElementById("edit-panel"),
+        editTargetTitle: document.getElementById("edit-target-title"),
+        editBoxClose: document.getElementById("edit-box-close"),
+        editForm: document.getElementById("edit-booking-form"),
+        editCode: document.getElementById("edit-booking-code"),
+        editMotorSelect: document.getElementById("edit-motor-select"),
+        editPickupSelect: document.getElementById("edit-pickup-select"),
+        editStartDate: document.getElementById("edit-start-date"),
+        editEndDate: document.getElementById("edit-end-date"),
+        editNotes: document.getElementById("edit-notes-input"),
+        editFeedback: document.getElementById("edit-feedback"),
     };
 
     const motorMap = new Map();
     let activeBookedRanges = [];
+    let defaultMotorId = 0;
 
     function toIsoDate(d) {
         const y = d.getFullYear();
@@ -81,7 +94,11 @@
     function checkScheduleConflict() {
         const start = el.startDate.value;
         const end = el.endDate.value;
-        if (!start || !end || end <= start) {
+        if (start && end && end <= start) {
+            setAlert(el.conflictAlert, "warn", "Mohon isi tanggal yang benar!");
+            return;
+        }
+        if (!start || !end) {
             setAlert(el.conflictAlert, "warn", "");
             return;
         }
@@ -177,8 +194,9 @@
         if (motorsRes.ok) {
             const mData = await motorsRes.json();
             el.motorSelect.replaceChildren();
+            el.editMotorSelect.replaceChildren();
             const preselected = Number(el.form.dataset.preselectedMotor || 0);
-            let defaultId = 0;
+            defaultMotorId = 0;
 
             mData.items.forEach((m) => {
                 motorMap.set(m.id, m);
@@ -189,16 +207,17 @@
                     "/hr (" + m.status + ")";
                 if (m.status === "Perawatan") {
                     opt.disabled = true;
-                } else if (!defaultId && m.status === "Tersedia") {
-                    defaultId = m.id;
+                } else if (!defaultMotorId && m.status === "Tersedia") {
+                    defaultMotorId = m.id;
                 }
                 el.motorSelect.appendChild(opt);
+                el.editMotorSelect.appendChild(opt.cloneNode(true));
             });
 
             if (preselected && motorMap.has(preselected)) {
                 el.motorSelect.value = String(preselected);
-            } else if (defaultId) {
-                el.motorSelect.value = String(defaultId);
+            } else if (defaultMotorId) {
+                el.motorSelect.value = String(defaultMotorId);
             }
             await loadSelectedMotorDetail();
         }
@@ -206,23 +225,40 @@
         if (pickupRes.ok) {
             const pData = await pickupRes.json();
             el.pickupSelect.replaceChildren();
+            el.editPickupSelect.replaceChildren();
             pData.forEach((loc) => {
                 const opt = document.createElement("option");
                 opt.value = String(loc.id);
                 opt.textContent = loc.name + " (" + loc.area + ")";
                 el.pickupSelect.appendChild(opt);
+                el.editPickupSelect.appendChild(opt.cloneNode(true));
             });
         }
     }
 
     function openCancelPanel(booking) {
+        el.editPanel.classList.add("hidden");
         el.cancelCode.value = booking.booking_code;
         el.cancelTargetTitle.textContent = "Batalkan Pesanan " + booking.booking_code;
-        el.cancelEmail.value = "";
+        el.cancelEmail.value = booking.customer_email || "";
         el.cancelReason.value = "";
         setAlert(el.cancelFeedback, "info", "");
         el.cancelPanel.classList.remove("hidden");
         el.cancelEmail.focus();
+    }
+
+    function openEditPanel(booking) {
+        el.cancelPanel.classList.add("hidden");
+        el.editCode.value = booking.booking_code;
+        el.editTargetTitle.textContent = "Ubah Pesanan " + booking.booking_code;
+        el.editMotorSelect.value = String(booking.motor_id);
+        el.editPickupSelect.value = String(booking.pickup_location_id);
+        el.editStartDate.value = booking.start_date;
+        el.editEndDate.value = booking.end_date;
+        el.editNotes.value = booking.notes || "";
+        setAlert(el.editFeedback, "info", "");
+        el.editPanel.classList.remove("hidden");
+        el.editMotorSelect.focus();
     }
 
     function renderBookings(items) {
@@ -270,13 +306,21 @@
 
             if (b.status === "Menunggu" || b.status === "Dikonfirmasi") {
                 const actionWrap = document.createElement("div");
-                actionWrap.style.marginTop = "0.4rem";
+                actionWrap.className = "action-row";
+
+                const editBtn = document.createElement("button");
+                editBtn.type = "button";
+                editBtn.className = "btn-edit-outline";
+                editBtn.textContent = "Ubah";
+                editBtn.addEventListener("click", () => openEditPanel(b));
+
                 const cancelBtn = document.createElement("button");
                 cancelBtn.type = "button";
                 cancelBtn.className = "btn-danger-outline";
                 cancelBtn.textContent = "Batalkan";
                 cancelBtn.addEventListener("click", () => openCancelPanel(b));
-                actionWrap.appendChild(cancelBtn);
+
+                actionWrap.append(editBtn, cancelBtn);
                 colStatus.appendChild(actionWrap);
             }
 
@@ -313,6 +357,12 @@
     el.form.addEventListener("submit", async (e) => {
         e.preventDefault();
         setAlert(el.feedback, "info", "");
+
+        if (!el.startDate.value || !el.endDate.value || el.endDate.value <= el.startDate.value) {
+            setAlert(el.feedback, "error", "Mohon isi tanggal yang benar!");
+            return;
+        }
+
         el.submitBtn.disabled = true;
 
         const payload = {
@@ -346,8 +396,23 @@
                 body.message + " Kode Booking Anda: " + body.booking.booking_code +
                     " (Total: " + idrFormatter.format(body.booking.total_cost) + ")."
             );
+            if (defaultMotorId) {
+                el.motorSelect.value = String(defaultMotorId);
+            } else if (el.motorSelect.options.length > 0) {
+                el.motorSelect.selectedIndex = 0;
+            }
+            if (el.pickupSelect.options.length > 0) {
+                el.pickupSelect.selectedIndex = 0;
+            }
+            el.startDate.value = "";
+            el.endDate.value = "";
+            el.customerName.value = el.customerName.defaultValue;
+            el.customerPhone.value = el.customerPhone.defaultValue;
+            el.customerEmail.value = el.customerEmail.defaultValue;
             el.notes.value = "";
-            el.searchInput.value = body.booking.booking_code;
+            el.searchInput.value = "";
+            el.statusFilter.value = "";
+            setAlert(el.conflictAlert, "warn", "");
             await loadSelectedMotorDetail();
             await loadBookings();
         } catch (err) {
@@ -391,17 +456,61 @@
         el.cancelPanel.classList.add("hidden");
     });
 
+    el.editForm.addEventListener("submit", async (e) => {
+        e.preventDefault();
+        const code = el.editCode.value;
+        setAlert(el.editFeedback, "info", "");
+
+        if (!el.editStartDate.value || !el.editEndDate.value || el.editEndDate.value <= el.editStartDate.value) {
+            setAlert(el.editFeedback, "error", "Mohon isi tanggal yang benar!");
+            return;
+        }
+
+        try {
+            const res = await fetch("/api/v1/bookings/" + encodeURIComponent(code), {
+                method: "PUT",
+                headers: {
+                    "Content-Type": "application/json",
+                    Accept: "application/json",
+                },
+                body: JSON.stringify({
+                    motor_id: Number(el.editMotorSelect.value),
+                    pickup_location_id: Number(el.editPickupSelect.value),
+                    start_date: el.editStartDate.value,
+                    end_date: el.editEndDate.value,
+                    notes: el.editNotes.value.trim(),
+                }),
+            });
+            const body = await res.json();
+            if (!res.ok) {
+                throw new Error((body.error && body.error.message) || "Gagal memperbarui pesanan.");
+            }
+            el.editPanel.classList.add("hidden");
+            setAlert(
+                el.feedback,
+                "success",
+                "Pesanan " + body.booking_code + " berhasil diperbarui (Total baru: " +
+                    idrFormatter.format(body.total_cost) + ")."
+            );
+            await loadSelectedMotorDetail();
+            await loadBookings();
+        } catch (err) {
+            setAlert(el.editFeedback, "error", err.message);
+        }
+    });
+
+    el.editBoxClose.addEventListener("click", () => {
+        el.editPanel.classList.add("hidden");
+    });
+
     el.motorSelect.addEventListener("change", loadSelectedMotorDetail);
     el.startDate.addEventListener("change", updateCostEstimate);
     el.endDate.addEventListener("change", updateCostEstimate);
-    el.statusFilter.addEventListener("change", loadBookings);
-    el.refreshBtn.addEventListener("click", loadBookings);
-
-    let searchTimer = null;
-    el.searchInput.addEventListener("input", () => {
-        clearTimeout(searchTimer);
-        searchTimer = setTimeout(loadBookings, 250);
+    el.searchForm.addEventListener("submit", (e) => {
+        e.preventDefault();
+        loadBookings();
     });
+    el.refreshBtn.addEventListener("click", loadBookings);
 
     initDefaultDates();
     loadFormOptions();
