@@ -438,6 +438,222 @@ th {
 .pill-Disewa { background: var(--info-bg); color: var(--info-text); }
 .pill-Perawatan { background: var(--warn-bg); color: var(--warn-text); }
 
+.nav-logout {
+    margin-top: 0.35rem;
+    color: #fca5a5;
+}
+
+.nav-logout:hover {
+    background: rgba(239, 68, 68, 0.16);
+}
+
+.notif-panel {
+    border-left: 4px solid #f59e0b;
+}
+
+.notif-badge {
+    background: var(--warn-bg);
+    color: var(--warn-text);
+}
+
+.notif-list {
+    display: flex;
+    flex-direction: column;
+    gap: 0.6rem;
+    max-height: 280px;
+    overflow-y: auto;
+}
+
+.notif-item {
+    display: flex;
+    justify-content: space-between;
+    align-items: flex-start;
+    gap: 0.85rem;
+    padding: 0.75rem 0.9rem;
+    border-radius: 10px;
+    border: 1px solid var(--border);
+    background: var(--bg);
+}
+
+.notif-item.unread {
+    background: #fffbeb;
+    border-color: #fde68a;
+}
+
+.notif-item.notif-PEMBATALAN.unread {
+    background: #fef2f2;
+    border-color: #fecaca;
+}
+
+.notif-item.notif-UBAH_JADWAL.unread {
+    background: #eff6ff;
+    border-color: #bfdbfe;
+}
+
+.notif-title {
+    font-weight: 700;
+    font-size: 0.88rem;
+}
+
+.notif-msg {
+    font-size: 0.83rem;
+    color: var(--muted);
+    margin-top: 0.15rem;
+}
+
+.notif-meta {
+    font-size: 0.74rem;
+    color: var(--muted);
+    margin-top: 0.25rem;
+}
+
+.btn-secondary-sm,
+.btn-confirm-sm,
+.btn-reject-sm,
+.btn-complete-sm {
+    border-radius: 7px;
+    font: inherit;
+    font-size: 0.76rem;
+    font-weight: 600;
+    padding: 0.32rem 0.62rem;
+    cursor: pointer;
+    border: 1px solid transparent;
+    white-space: nowrap;
+}
+
+.btn-secondary-sm {
+    background: #fff;
+    color: var(--text);
+    border-color: var(--border);
+}
+
+.btn-confirm-sm {
+    background: var(--primary);
+    color: #fff;
+}
+
+.btn-confirm-sm:hover {
+    background: var(--primary-dark);
+}
+
+.btn-reject-sm {
+    background: #fff;
+    color: var(--danger-text);
+    border-color: #fecaca;
+}
+
+.btn-complete-sm {
+    background: var(--info-bg);
+    color: var(--info-text);
+    border-color: #bfdbfe;
+}
+
+.action-stack {
+    display: flex;
+    flex-direction: column;
+    gap: 0.35rem;
+}
+
+.action-btn-row {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0.35rem;
+}
+
+.change-req-box {
+    margin-top: 0.35rem;
+    background: #eff6ff;
+    border: 1px solid #bfdbfe;
+    color: #1e3a8a;
+    border-radius: 8px;
+    padding: 0.45rem 0.6rem;
+    font-size: 0.76rem;
+}
+
+.banner-success {
+    background: var(--ok-bg);
+    color: var(--ok-text);
+}
+
+.banner-error {
+    background: var(--danger-bg);
+    color: var(--danger-text);
+}
+
+.modal-backdrop {
+    position: fixed;
+    inset: 0;
+    background: rgba(15, 23, 42, 0.55);
+    display: grid;
+    place-items: center;
+    padding: 1rem;
+    z-index: 60;
+}
+
+.modal-backdrop.hidden {
+    display: none;
+}
+
+.modal-card {
+    background: var(--surface);
+    border-radius: var(--radius);
+    max-width: 520px;
+    width: 100%;
+    padding: 1.35rem;
+    box-shadow: 0 20px 45px rgba(15, 23, 42, 0.25);
+    display: flex;
+    flex-direction: column;
+    gap: 0.9rem;
+}
+
+.modal-header {
+    display: flex;
+    justify-content: space-between;
+    align-items: flex-start;
+    gap: 1rem;
+}
+
+.modal-header h2 {
+    font-size: 1.1rem;
+    font-weight: 700;
+}
+
+.modal-close {
+    background: transparent;
+    border: none;
+    font-size: 1.4rem;
+    line-height: 1;
+    color: var(--muted);
+    cursor: pointer;
+}
+
+.modal-details-box {
+    background: var(--bg);
+    border: 1px solid var(--border);
+    border-radius: 10px;
+    padding: 0.85rem;
+    font-size: 0.86rem;
+    display: flex;
+    flex-direction: column;
+    gap: 0.35rem;
+}
+
+.modal-warning-box {
+    background: var(--warn-bg);
+    color: var(--warn-text);
+    border: 1px solid #fde68a;
+    border-radius: 10px;
+    padding: 0.75rem 0.9rem;
+    font-size: 0.84rem;
+    font-weight: 600;
+}
+
+.modal-actions {
+    display: flex;
+    justify-content: flex-end;
+    gap: 0.6rem;
+}
+
 @media (max-width: 1024px) {
     .app-shell { grid-template-columns: 1fr; }
     .kpi-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }

@@ -1,14 +1,20 @@
-"""Admin Home / Dashboard routes and REST API (Feature F-10)."""
+"""Admin Home / Dashboard routes and REST API (Feature F-10 — admin only)."""
 
 from __future__ import annotations
 
 from pathlib import Path
 from typing import Optional
 
-from fastapi import APIRouter, Query, Request
-from fastapi.responses import HTMLResponse
+from fastapi import APIRouter, Depends, HTTPException, Query, Request
+from fastapi.responses import HTMLResponse, RedirectResponse
 from fastapi.templating import Jinja2Templates
 
+from app.auth import (
+    get_current_user_optional,
+    home_route_for_role,
+    require_admin_api,
+    require_admin_page,
+)
 from app.config import (
     APP_NAME,
     APP_VERSION,
@@ -16,10 +22,14 @@ from app.config import (
     RATE_LIMIT_MAX_REQUESTS,
     RATE_LIMIT_WINDOW_SECONDS,
 )
-from app.database import get_read_connection
-from app.history import load_cancelled_booking_history
+from app.database import get_read_connection, get_write_connection
+from app.history import load_cancelled_booking_history, load_pending_change_requests_map
 from app.schemas import (
+    AdminBookingActionResponse,
     AdminDashboardResponse,
+    AdminNotificationItem,
+    AuthUserResponse,
+    BookingChangeRequestInfo,
     BookingStatus,
     DashboardKPI,
     FleetOverviewItem,
@@ -35,16 +45,29 @@ templates = Jinja2Templates(directory=str(BASE_DIR / "templates"))
 router = APIRouter(tags=["Admin Dashboard (F-10)"])
 
 
-@router.get("/", response_class=HTMLResponse, include_in_schema=False)
+@router.get("/", include_in_schema=False)
+async def root_redirect(request: Request) -> RedirectResponse:
+    """Redirect visitors to login or their role-specific home page."""
+    user = get_current_user_optional(request)
+    if user is None:
+        return RedirectResponse(url="/login", status_code=303)
+    return RedirectResponse(url=home_route_for_role(user.role), status_code=303)
+
+
 @router.get("/admin/dashboard", response_class=HTMLResponse, include_in_schema=False)
-async def admin_dashboard_page(request: Request) -> HTMLResponse:
-    """Render the Admin Home / Dashboard page."""
+async def admin_dashboard_page(
+    request: Request,
+    current_user: AuthUserResponse = Depends(require_admin_page),
+) -> HTMLResponse:
+    """Render the Admin Home / Dashboard page (admin only)."""
     return templates.TemplateResponse(
         request=request,
         name="admin_dashboard.html",
         context={
             "app_name": APP_NAME,
             "app_version": APP_VERSION,
+            "admin_name": current_user.full_name,
+            "admin_email": current_user.email,
         },
     )
 
@@ -60,7 +83,8 @@ async def health_check() -> dict[str, str]:
 @router.get(
     "/api/v1/admin/dashboard",
     response_model=AdminDashboardResponse,
-    summary="Ringkasan Dashboard Admin (F-10)",
+    summary="Ringkasan Dashboard Admin & Notifikasi (F-10)",
+    dependencies=[Depends(require_admin_api)],
 )
 async def get_admin_dashboard_data(
     status: Optional[BookingStatus] = Query(
@@ -73,9 +97,8 @@ async def get_admin_dashboard_data(
         description="Cari berdasarkan kode booking, nama pelanggan, atau model motor",
     ),
 ) -> AdminDashboardResponse:
-    """Return KPIs, order summaries, fleet status, and security posture using a read-only SQLite connection."""
+    """Return KPIs, order summaries, fleet status, notifications, and security posture."""
     with get_read_connection() as conn:
-        # 1. Order counts by status (parameter-free aggregate)
         status_rows = conn.execute(
             "SELECT status, COUNT(*) AS cnt FROM bookings GROUP BY status"
         ).fetchall()
@@ -89,7 +112,6 @@ async def get_admin_dashboard_data(
             Dibatalkan=order_counts.get("Dibatalkan", 0) + len(cancelled_history_all),
         )
 
-        # 2. Revenue & total orders (excluding Dibatalkan)
         rev_row = conn.execute(
             """
             SELECT
@@ -99,13 +121,11 @@ async def get_admin_dashboard_data(
             """
         ).fetchone()
 
-        # 3. Active customers count
         cust_row = conn.execute(
             "SELECT COUNT(*) AS cnt FROM users WHERE role = ? AND is_active = 1",
             ("customer",),
         ).fetchone()
 
-        # 4. Fleet summary by status
         fleet_rows = conn.execute(
             "SELECT status, COUNT(*) AS cnt FROM motors GROUP BY status"
         ).fetchall()
@@ -118,7 +138,6 @@ async def get_admin_dashboard_data(
             total_units=total_units,
         )
 
-        # 5. Recent bookings with strict parameterized filtering (SQLi-safe)
         query = """
             SELECT
                 b.id,
@@ -127,12 +146,14 @@ async def get_admin_dashboard_data(
                 u.phone AS customer_phone,
                 (m.brand || ' ' || m.model) AS motor_name,
                 m.plate_number,
+                m.status AS motor_status,
                 pl.name AS pickup_location,
                 b.start_date,
                 b.end_date,
                 b.duration_days,
                 b.total_cost,
-                b.status
+                b.status,
+                b.created_at
             FROM bookings b
             INNER JOIN users u ON b.user_id = u.id
             INNER JOIN motors m ON b.motor_id = m.id
@@ -152,6 +173,7 @@ async def get_admin_dashboard_data(
 
         query += " ORDER BY b.created_at DESC, b.id DESC LIMIT 20"
         booking_rows = conn.execute(query, params).fetchall()
+        change_map = load_pending_change_requests_map(conn, [int(r["id"]) for r in booking_rows])
 
         cancelled_filtered = load_cancelled_booking_history(
             conn,
@@ -159,7 +181,13 @@ async def get_admin_dashboard_data(
             search=search,
             limit=20,
         )
-        db_items = [dict(row) for row in booking_rows]
+        db_items = []
+        for row in booking_rows:
+            item = dict(row)
+            cr = change_map.get(int(row["id"]))
+            item["pending_change_request"] = BookingChangeRequestInfo(**cr) if cr else None
+            db_items.append(item)
+
         existing_codes = {item["booking_code"] for item in db_items}
         merged_recent = db_items + [
             {
@@ -169,6 +197,7 @@ async def get_admin_dashboard_data(
                 "customer_phone": c["customer_phone"],
                 "motor_name": c["motor_name"],
                 "plate_number": c["plate_number"],
+                "motor_status": None,
                 "pickup_location": c["pickup_location"],
                 "start_date": c["start_date"],
                 "end_date": c["end_date"],
@@ -176,6 +205,7 @@ async def get_admin_dashboard_data(
                 "total_cost": int(c["total_cost"]),
                 "status": "Dibatalkan",
                 "created_at": str(c.get("created_at", "")),
+                "pending_change_request": None,
             }
             for c in cancelled_filtered
             if c["booking_code"] not in existing_codes
@@ -183,7 +213,6 @@ async def get_admin_dashboard_data(
         merged_recent.sort(key=lambda x: str(x.get("created_at", "")), reverse=True)
         recent_bookings = [RecentBookingItem(**item) for item in merged_recent[:20]]
 
-        # 6. Fleet overview
         motor_rows = conn.execute(
             """
             SELECT
@@ -201,7 +230,30 @@ async def get_admin_dashboard_data(
         ).fetchall()
         fleet_overview = [FleetOverviewItem(**dict(row)) for row in motor_rows]
 
-        # 7. DB & Security posture metadata
+        notif_rows = conn.execute(
+            """
+            SELECT id, event_type, booking_code, title, message, is_read, created_at
+            FROM admin_notifications
+            ORDER BY is_read ASC, id DESC
+            LIMIT 25
+            """
+        ).fetchall()
+        unread_count = conn.execute(
+            "SELECT COUNT(*) AS cnt FROM admin_notifications WHERE is_read = 0"
+        ).fetchone()["cnt"]
+        notifications = [
+            AdminNotificationItem(
+                id=int(n["id"]),
+                event_type=n["event_type"],
+                booking_code=n["booking_code"],
+                title=n["title"],
+                message=n["message"],
+                is_read=bool(n["is_read"]),
+                created_at=n["created_at"],
+            )
+            for n in notif_rows
+        ]
+
         journal_mode = conn.execute("PRAGMA journal_mode;").fetchone()[0]
         fk_enabled = bool(conn.execute("PRAGMA foreign_keys;").fetchone()[0])
         audit_count = conn.execute("SELECT COUNT(*) AS cnt FROM audit_logs").fetchone()["cnt"]
@@ -232,15 +284,491 @@ async def get_admin_dashboard_data(
             recent_bookings=recent_bookings,
             fleet_overview=fleet_overview,
             security_posture=security_posture,
+            notifications=notifications,
+            unread_notification_count=int(unread_count),
             gantt_phase_info={
                 "active_phase": "3.0 Pengembangan Fitur Aplikasi",
-                "current_scope": "Admin Home / Dashboard (F-10) & Skema DB 3NF (3.3.2)",
-                "next_modules": "Autentikasi & RBAC (3.3.1), Manajemen Motor (3.2.1), Manajemen Pesanan (3.2.2)",
+                "current_scope": "Admin Dashboard + RBAC Login + Notifikasi & Konfirmasi Sewa",
+                "next_modules": "Manajemen Motor (3.2.1), Manajemen Pesanan Lanjutan (3.2.2)",
             },
         )
 
 
-@router.get("/api/v1/admin/audit-logs", summary="Log Audit Keamanan Terbaru")
+@router.post(
+    "/api/v1/admin/notifications/{notif_id}/read",
+    summary="Tandai Satu Notifikasi Sudah Dibaca",
+)
+async def mark_notification_read(
+    notif_id: int,
+    _admin: AuthUserResponse = Depends(require_admin_api),
+) -> dict[str, str]:
+    with get_write_connection() as conn:
+        cur = conn.execute(
+            "UPDATE admin_notifications SET is_read = 1 WHERE id = ?",
+            (notif_id,),
+        )
+        if cur.rowcount == 0:
+            raise HTTPException(status_code=404, detail="Notifikasi tidak ditemukan.")
+    return {"message": "Notifikasi ditandai sudah dibaca."}
+
+
+@router.post(
+    "/api/v1/admin/notifications/read-all",
+    summary="Tandai Semua Notifikasi Sudah Dibaca",
+)
+async def mark_all_notifications_read(
+    _admin: AuthUserResponse = Depends(require_admin_api),
+) -> dict[str, str]:
+    with get_write_connection() as conn:
+        conn.execute("UPDATE admin_notifications SET is_read = 1 WHERE is_read = 0")
+    return {"message": "Semua notifikasi telah ditandai sudah dibaca."}
+
+
+@router.post(
+    "/api/v1/admin/bookings/{booking_code}/confirm",
+    response_model=AdminBookingActionResponse,
+    summary="Konfirmasi Pesanan Pembeli (Status Unit -> Disewa)",
+)
+async def confirm_booking(
+    booking_code: str,
+    request: Request,
+    admin_user: AuthUserResponse = Depends(require_admin_api),
+) -> AdminBookingActionResponse:
+    """Confirm a pending booking, lock motor status to 'Disewa', and mark notifications read."""
+    cleaned_code = booking_code.strip().upper()
+    client_ip = request.client.host if request.client else "unknown"
+
+    with get_write_connection() as conn:
+        row = conn.execute(
+            """
+            SELECT b.id, b.booking_code, b.motor_id, b.status, m.status AS motor_status
+            FROM bookings b
+            INNER JOIN motors m ON b.motor_id = m.id
+            WHERE UPPER(b.booking_code) = ?
+            """,
+            (cleaned_code,),
+        ).fetchone()
+        if row is None:
+            raise HTTPException(status_code=404, detail="Kode booking tidak ditemukan.")
+
+        pending_cr = conn.execute(
+            """
+            SELECT 1 FROM booking_change_requests
+            WHERE booking_id = ? AND request_status = 'Menunggu Konfirmasi'
+            """,
+            (row["id"],),
+        ).fetchone()
+        if pending_cr is not None:
+            raise HTTPException(
+                status_code=409,
+                detail="Pesanan memiliki permintaan perubahan jadwal. Gunakan aksi Setujui atau Tolak Perubahan.",
+            )
+
+        if row["status"] != "Menunggu":
+            raise HTTPException(
+                status_code=409,
+                detail=f"Hanya pesanan berstatus 'Menunggu' yang dapat dikonfirmasi (saat ini: '{row['status']}').",
+            )
+        if row["motor_status"] == "Perawatan":
+            raise HTTPException(
+                status_code=409,
+                detail="Unit motor sedang dalam perawatan dan tidak dapat disewakan.",
+            )
+
+        conn.execute(
+            "UPDATE bookings SET status = 'Dikonfirmasi', updated_at = datetime('now') WHERE id = ?",
+            (row["id"],),
+        )
+        conn.execute(
+            "UPDATE motors SET status = 'Disewa', updated_at = datetime('now') WHERE id = ?",
+            (row["motor_id"],),
+        )
+        conn.execute(
+            "UPDATE admin_notifications SET is_read = 1 WHERE booking_code = ? AND event_type = 'PESANAN_BARU'",
+            (cleaned_code,),
+        )
+        conn.execute(
+            """
+            INSERT INTO audit_logs (user_id, action, target_table, target_id, ip_address, details)
+            VALUES (?, 'CONFIRM_BOOKING', 'bookings', ?, ?, ?)
+            """,
+            (
+                admin_user.id,
+                str(row["id"]),
+                client_ip,
+                f"Admin mengonfirmasi pesanan {cleaned_code}; status unit motor berubah menjadi Disewa.",
+            ),
+        )
+
+    return AdminBookingActionResponse(
+        message=f"Pesanan {cleaned_code} dikonfirmasi. Status unit berubah menjadi Disewa.",
+        booking_code=cleaned_code,
+        booking_status="Dikonfirmasi",
+        motor_status="Disewa",
+    )
+
+
+@router.post(
+    "/api/v1/admin/bookings/{booking_code}/reject",
+    response_model=AdminBookingActionResponse,
+    summary="Tolak Pesanan Menunggu",
+)
+async def reject_booking(
+    booking_code: str,
+    request: Request,
+    admin_user: AuthUserResponse = Depends(require_admin_api),
+) -> AdminBookingActionResponse:
+    cleaned_code = booking_code.strip().upper()
+    client_ip = request.client.host if request.client else "unknown"
+
+    with get_write_connection() as conn:
+        row = conn.execute(
+            """
+            SELECT b.id, b.motor_id, b.status, m.status AS motor_status
+            FROM bookings b
+            INNER JOIN motors m ON b.motor_id = m.id
+            WHERE UPPER(b.booking_code) = ?
+            """,
+            (cleaned_code,),
+        ).fetchone()
+        if row is None:
+            raise HTTPException(status_code=404, detail="Kode booking tidak ditemukan.")
+        if row["status"] != "Menunggu":
+            raise HTTPException(
+                status_code=409,
+                detail="Hanya pesanan berstatus 'Menunggu' yang dapat ditolak.",
+            )
+
+        conn.execute(
+            "UPDATE bookings SET status = 'Dibatalkan', updated_at = datetime('now') WHERE id = ?",
+            (row["id"],),
+        )
+        conn.execute(
+            "UPDATE admin_notifications SET is_read = 1 WHERE booking_code = ?",
+            (cleaned_code,),
+        )
+        conn.execute(
+            """
+            INSERT INTO audit_logs (user_id, action, target_table, target_id, ip_address, details)
+            VALUES (?, 'REJECT_BOOKING', 'bookings', ?, ?, ?)
+            """,
+            (admin_user.id, str(row["id"]), client_ip, f"Admin menolak pesanan {cleaned_code}."),
+        )
+        motor_status = row["motor_status"]
+
+    return AdminBookingActionResponse(
+        message=f"Pesanan {cleaned_code} ditolak.",
+        booking_code=cleaned_code,
+        booking_status="Dibatalkan",
+        motor_status=motor_status,
+    )
+
+
+@router.post(
+    "/api/v1/admin/bookings/{booking_code}/complete",
+    response_model=AdminBookingActionResponse,
+    summary="Selesaikan Penyewaan (Kembalikan Unit ke Tersedia)",
+)
+async def complete_booking(
+    booking_code: str,
+    request: Request,
+    admin_user: AuthUserResponse = Depends(require_admin_api),
+) -> AdminBookingActionResponse:
+    cleaned_code = booking_code.strip().upper()
+    client_ip = request.client.host if request.client else "unknown"
+
+    with get_write_connection() as conn:
+        row = conn.execute(
+            """
+            SELECT b.id, b.motor_id, b.status, m.status AS motor_status
+            FROM bookings b
+            INNER JOIN motors m ON b.motor_id = m.id
+            WHERE UPPER(b.booking_code) = ?
+            """,
+            (cleaned_code,),
+        ).fetchone()
+        if row is None:
+            raise HTTPException(status_code=404, detail="Kode booking tidak ditemukan.")
+        if row["status"] not in ("Dikonfirmasi", "Berjalan"):
+            raise HTTPException(
+                status_code=409,
+                detail="Hanya penyewaan berstatus 'Dikonfirmasi' atau 'Berjalan' yang dapat diselesaikan.",
+            )
+
+        conn.execute(
+            "UPDATE bookings SET status = 'Selesai', updated_at = datetime('now') WHERE id = ?",
+            (row["id"],),
+        )
+        other_active = conn.execute(
+            """
+            SELECT 1 FROM bookings
+            WHERE motor_id = ? AND id != ? AND status IN ('Dikonfirmasi', 'Berjalan')
+            LIMIT 1
+            """,
+            (row["motor_id"], row["id"]),
+        ).fetchone()
+
+        new_motor_status = row["motor_status"]
+        if other_active is None and row["motor_status"] != "Perawatan":
+            conn.execute(
+                "UPDATE motors SET status = 'Tersedia', updated_at = datetime('now') WHERE id = ?",
+                (row["motor_id"],),
+            )
+            new_motor_status = "Tersedia"
+
+        conn.execute(
+            """
+            INSERT INTO audit_logs (user_id, action, target_table, target_id, ip_address, details)
+            VALUES (?, 'COMPLETE_RENTAL', 'bookings', ?, ?, ?)
+            """,
+            (admin_user.id, str(row["id"]), client_ip, f"Penyewaan {cleaned_code} selesai."),
+        )
+
+    return AdminBookingActionResponse(
+        message=f"Penyewaan {cleaned_code} selesai.",
+        booking_code=cleaned_code,
+        booking_status="Selesai",
+        motor_status=new_motor_status,
+    )
+
+
+@router.post(
+    "/api/v1/admin/bookings/{booking_code}/change-request/approve",
+    response_model=AdminBookingActionResponse,
+    summary="Setujui Permintaan Perubahan Jadwal / Pesanan",
+)
+async def approve_change_request(
+    booking_code: str,
+    request: Request,
+    admin_user: AuthUserResponse = Depends(require_admin_api),
+) -> AdminBookingActionResponse:
+    """Approve a pending change request, apply new schedule/unit, and set motor to Disewa."""
+    cleaned_code = booking_code.strip().upper()
+    client_ip = request.client.host if request.client else "unknown"
+
+    with get_write_connection() as conn:
+        booking = conn.execute(
+            "SELECT id, motor_id FROM bookings WHERE UPPER(booking_code) = ?",
+            (cleaned_code,),
+        ).fetchone()
+        if booking is None:
+            raise HTTPException(status_code=404, detail="Kode booking tidak ditemukan.")
+
+        cr = conn.execute(
+            """
+            SELECT *
+            FROM booking_change_requests
+            WHERE booking_id = ? AND request_status = 'Menunggu Konfirmasi'
+            ORDER BY id DESC LIMIT 1
+            """,
+            (booking["id"],),
+        ).fetchone()
+        if cr is None:
+            raise HTTPException(status_code=404, detail="Tidak ada permintaan perubahan yang menunggu konfirmasi.")
+
+        target_motor = conn.execute(
+            "SELECT id, status FROM motors WHERE id = ?",
+            (cr["requested_motor_id"],),
+        ).fetchone()
+        if target_motor is None or target_motor["status"] == "Perawatan":
+            raise HTTPException(status_code=409, detail="Unit motor tujuan sedang tidak tersedia / perawatan.")
+
+        conflict = conn.execute(
+            """
+            SELECT booking_code, start_date, end_date
+            FROM bookings
+            WHERE motor_id = ?
+              AND id != ?
+              AND status IN ('Menunggu', 'Dikonfirmasi', 'Berjalan')
+              AND start_date <= ?
+              AND end_date >= ?
+            LIMIT 1
+            """,
+            (
+                cr["requested_motor_id"],
+                booking["id"],
+                cr["requested_end_date"],
+                cr["requested_start_date"],
+            ),
+        ).fetchone()
+        if conflict is not None:
+            raise HTTPException(
+                status_code=409,
+                detail=f"Jadwal baru bentrok dengan {conflict['booking_code']} ({conflict['start_date']} s/d {conflict['end_date']}).",
+            )
+
+        old_motor_id = int(booking["motor_id"])
+        new_motor_id = int(cr["requested_motor_id"])
+
+        conn.execute(
+            """
+            UPDATE bookings
+            SET motor_id = ?,
+                pickup_location_id = ?,
+                start_date = ?,
+                end_date = ?,
+                duration_days = ?,
+                daily_rate_snapshot = ?,
+                total_cost = ?,
+                notes = ?,
+                status = 'Dikonfirmasi',
+                updated_at = datetime('now')
+            WHERE id = ?
+            """,
+            (
+                new_motor_id,
+                cr["requested_pickup_location_id"],
+                cr["requested_start_date"],
+                cr["requested_end_date"],
+                cr["requested_duration_days"],
+                cr["requested_daily_rate_snapshot"],
+                cr["requested_total_cost"],
+                cr["requested_notes"],
+                booking["id"],
+            ),
+        )
+
+        conn.execute(
+            "UPDATE motors SET status = 'Disewa', updated_at = datetime('now') WHERE id = ?",
+            (new_motor_id,),
+        )
+
+        if old_motor_id != new_motor_id:
+            other_active = conn.execute(
+                """
+                SELECT 1 FROM bookings
+                WHERE motor_id = ? AND status IN ('Dikonfirmasi', 'Berjalan')
+                LIMIT 1
+                """,
+                (old_motor_id,),
+            ).fetchone()
+            if other_active is None:
+                conn.execute(
+                    """
+                    UPDATE motors
+                    SET status = CASE WHEN status = 'Perawatan' THEN 'Perawatan' ELSE 'Tersedia' END,
+                        updated_at = datetime('now')
+                    WHERE id = ?
+                    """,
+                    (old_motor_id,),
+                )
+
+        conn.execute(
+            """
+            UPDATE booking_change_requests
+            SET request_status = 'Disetujui', resolved_at = datetime('now')
+            WHERE id = ?
+            """,
+            (cr["id"],),
+        )
+        conn.execute(
+            "UPDATE admin_notifications SET is_read = 1 WHERE booking_code = ? AND event_type = 'UBAH_JADWAL'",
+            (cleaned_code,),
+        )
+        conn.execute(
+            """
+            INSERT INTO audit_logs (user_id, action, target_table, target_id, ip_address, details)
+            VALUES (?, 'APPROVE_BOOKING_CHANGE', 'bookings', ?, ?, ?)
+            """,
+            (
+                admin_user.id,
+                str(booking["id"]),
+                client_ip,
+                f"Admin menyetujui perubahan pesanan {cleaned_code}; unit motor status Disewa.",
+            ),
+        )
+
+    return AdminBookingActionResponse(
+        message=f"Perubahan jadwal pesanan {cleaned_code} disetujui. Status unit menjadi Disewa.",
+        booking_code=cleaned_code,
+        booking_status="Dikonfirmasi",
+        motor_status="Disewa",
+    )
+
+
+@router.post(
+    "/api/v1/admin/bookings/{booking_code}/change-request/reject",
+    response_model=AdminBookingActionResponse,
+    summary="Tolak Permintaan Perubahan Jadwal / Pesanan",
+)
+async def reject_change_request(
+    booking_code: str,
+    request: Request,
+    admin_user: AuthUserResponse = Depends(require_admin_api),
+) -> AdminBookingActionResponse:
+    """Reject a pending change request and restore the booking's previous status."""
+    cleaned_code = booking_code.strip().upper()
+    client_ip = request.client.host if request.client else "unknown"
+
+    with get_write_connection() as conn:
+        booking = conn.execute(
+            """
+            SELECT b.id, m.status AS motor_status
+            FROM bookings b
+            INNER JOIN motors m ON b.motor_id = m.id
+            WHERE UPPER(b.booking_code) = ?
+            """,
+            (cleaned_code,),
+        ).fetchone()
+        if booking is None:
+            raise HTTPException(status_code=404, detail="Kode booking tidak ditemukan.")
+
+        cr = conn.execute(
+            """
+            SELECT id, previous_status
+            FROM booking_change_requests
+            WHERE booking_id = ? AND request_status = 'Menunggu Konfirmasi'
+            ORDER BY id DESC LIMIT 1
+            """,
+            (booking["id"],),
+        ).fetchone()
+        if cr is None:
+            raise HTTPException(status_code=404, detail="Tidak ada permintaan perubahan yang menunggu konfirmasi.")
+
+        restored_status = cr["previous_status"]
+        conn.execute(
+            "UPDATE bookings SET status = ?, updated_at = datetime('now') WHERE id = ?",
+            (restored_status, booking["id"]),
+        )
+        conn.execute(
+            """
+            UPDATE booking_change_requests
+            SET request_status = 'Ditolak', resolved_at = datetime('now')
+            WHERE id = ?
+            """,
+            (cr["id"],),
+        )
+        conn.execute(
+            "UPDATE admin_notifications SET is_read = 1 WHERE booking_code = ? AND event_type = 'UBAH_JADWAL'",
+            (cleaned_code,),
+        )
+        conn.execute(
+            """
+            INSERT INTO audit_logs (user_id, action, target_table, target_id, ip_address, details)
+            VALUES (?, 'REJECT_BOOKING_CHANGE', 'bookings', ?, ?, ?)
+            """,
+            (
+                admin_user.id,
+                str(booking["id"]),
+                client_ip,
+                f"Admin menolak perubahan pesanan {cleaned_code}; status dikembalikan ke {restored_status}.",
+            ),
+        )
+        motor_status = booking["motor_status"]
+
+    return AdminBookingActionResponse(
+        message=f"Perubahan jadwal pesanan {cleaned_code} ditolak. Status dikembalikan ke {restored_status}.",
+        booking_code=cleaned_code,
+        booking_status=restored_status,
+        motor_status=motor_status,
+    )
+
+
+@router.get(
+    "/api/v1/admin/audit-logs",
+    summary="Log Audit Keamanan Terbaru",
+    dependencies=[Depends(require_admin_api)],
+)
 async def get_recent_audit_logs() -> dict[str, list[dict]]:
     """Return latest security audit log entries from the local SQLite database."""
     with get_read_connection() as conn:

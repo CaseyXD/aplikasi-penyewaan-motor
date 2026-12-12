@@ -1,11 +1,17 @@
-"""Planned API endpoints per Proposal PDF (F-07..F-09) — awaiting Gantt Chart progression."""
+"""Planned API endpoints per Proposal PDF (F-08..F-09) — awaiting Gantt Chart progression."""
 
 from __future__ import annotations
 
-from fastapi import APIRouter
+from fastapi import APIRouter, Depends
 from fastapi.responses import JSONResponse
 
-router = APIRouter(prefix="/api/v1", tags=["Planned Modules (Gantt Roadmap)"])
+from app.auth import require_admin_api
+
+router = APIRouter(
+    prefix="/api/v1",
+    tags=["Planned Modules (Gantt Roadmap)"],
+    dependencies=[Depends(require_admin_api)],
+)
 
 
 def _planned_response(feature_code: str, wp_code: str, title: str) -> JSONResponse:
@@ -18,11 +24,6 @@ def _planned_response(feature_code: str, wp_code: str, title: str) -> JSONRespon
             }
         },
     )
-
-
-@router.post("/auth/login", summary="F-07 Autentikasi & Hak Akses (Planned WP 3.3.1)")
-async def planned_auth() -> JSONResponse:
-    return _planned_response("F-07", "3.3.1", "Autentikasi & Hak Akses")
 
 
 @router.get("/admin/motors", summary="F-08 Manajemen Data Motor (Planned WP 3.2.1)")

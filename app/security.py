@@ -100,7 +100,12 @@ class SecurityHeadersMiddleware(BaseHTTPMiddleware):
         response.headers["X-Frame-Options"] = "DENY"
         response.headers["Referrer-Policy"] = "strict-origin-when-cross-origin"
         response.headers["Permissions-Policy"] = "geolocation=(), microphone=(), camera=()"
-        if request.url.path.startswith("/api/") or request.url.path.startswith("/admin"):
+        if (
+            request.url.path.startswith("/api/")
+            or request.url.path.startswith("/admin")
+            or request.url.path.startswith("/static/")
+            or request.url.path in ("/login", "/katalog", "/pemesanan", "/")
+        ):
             response.headers["Cache-Control"] = "no-store, no-cache, must-revalidate, max-age=0"
             response.headers["Pragma"] = "no-cache"
         return response

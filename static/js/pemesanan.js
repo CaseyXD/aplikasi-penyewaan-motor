@@ -301,26 +301,51 @@
             const colStatus = document.createElement("td");
             const pill = document.createElement("span");
             pill.className = "pill pill-" + b.status;
-            pill.textContent = b.status;
+            if (b.pending_change_request) {
+                pill.textContent = "Menunggu Konfirmasi";
+            } else if (b.status === "Dikonfirmasi") {
+                pill.textContent = "Dikonfirmasi (Disewa)";
+            } else {
+                pill.textContent = b.status;
+            }
             colStatus.appendChild(pill);
 
-            if (b.status === "Menunggu" || b.status === "Dikonfirmasi") {
+            if (b.pending_change_request) {
+                const cr = b.pending_change_request;
+                const crNote = document.createElement("div");
+                crNote.style.fontSize = "0.75rem";
+                crNote.style.color = "var(--info-text)";
+                crNote.style.marginTop = "0.35rem";
+                crNote.textContent =
+                    "Ajuan ubah menunggu admin: " + cr.requested_motor_name +
+                    " (" + cr.requested_start_date + " s/d " + cr.requested_end_date + ")";
+                colStatus.appendChild(crNote);
+            } else if (b.status === "Menunggu" || b.status === "Dikonfirmasi") {
                 const actionWrap = document.createElement("div");
                 actionWrap.className = "action-row";
 
                 const editBtn = document.createElement("button");
                 editBtn.type = "button";
                 editBtn.className = "btn-edit-outline";
-                editBtn.textContent = "Ubah";
+                editBtn.textContent = "Ubah Jadwal";
                 editBtn.addEventListener("click", () => openEditPanel(b));
+                actionWrap.appendChild(editBtn);
 
-                const cancelBtn = document.createElement("button");
-                cancelBtn.type = "button";
-                cancelBtn.className = "btn-danger-outline";
-                cancelBtn.textContent = "Batalkan";
-                cancelBtn.addEventListener("click", () => openCancelPanel(b));
+                if (b.can_auto_cancel) {
+                    const cancelBtn = document.createElement("button");
+                    cancelBtn.type = "button";
+                    cancelBtn.className = "btn-danger-outline";
+                    cancelBtn.textContent = "Batalkan";
+                    cancelBtn.addEventListener("click", () => openCancelPanel(b));
+                    actionWrap.appendChild(cancelBtn);
+                } else if (b.status === "Dikonfirmasi") {
+                    const lockedNote = document.createElement("span");
+                    lockedNote.style.fontSize = "0.73rem";
+                    lockedNote.style.color = "var(--muted)";
+                    lockedNote.textContent = "Unit Disewa • Tidak dapat dibatalkan otomatis";
+                    actionWrap.appendChild(lockedNote);
+                }
 
-                actionWrap.append(editBtn, cancelBtn);
                 colStatus.appendChild(actionWrap);
             }
 
@@ -488,9 +513,10 @@
             el.editPanel.classList.add("hidden");
             setAlert(
                 el.feedback,
-                "success",
-                "Pesanan " + body.booking_code + " berhasil diperbarui (Total baru: " +
-                    idrFormatter.format(body.total_cost) + ")."
+                "info",
+                body.message ||
+                    ("Permintaan perubahan " + body.booking.booking_code +
+                        " menunggu konfirmasi admin.")
             );
             await loadSelectedMotorDetail();
             await loadBookings();

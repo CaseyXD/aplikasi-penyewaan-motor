@@ -8,11 +8,14 @@ from pathlib import Path
 import uvicorn
 from fastapi import FastAPI, HTTPException, Request
 from fastapi.exceptions import RequestValidationError
-from fastapi.responses import JSONResponse
+from fastapi.responses import JSONResponse, RedirectResponse, Response
 from fastapi.staticfiles import StaticFiles
+from fastapi.templating import Jinja2Templates
 
+from app.auth import AuthRedirectException, ForbiddenPageException, home_route_for_role
 from app.config import APP_NAME, APP_VERSION, HOST, PORT
 from app.routers.admin_dashboard import router as admin_dashboard_router
+from app.routers.auth import router as auth_router
 from app.routers.bookings import router as bookings_router
 from app.routers.catalog import router as catalog_router
 from app.routers.placeholders import router as placeholders_router
@@ -20,6 +23,7 @@ from app.schema import init_db
 from app.security import RateLimitMiddleware, SecurityHeadersMiddleware
 
 BASE_DIR = Path(__file__).resolve().parent
+templates = Jinja2Templates(directory=str(BASE_DIR / "templates"))
 
 
 @asynccontextmanager
@@ -47,10 +51,34 @@ app.add_middleware(RateLimitMiddleware)
 app.mount("/static", StaticFiles(directory=str(BASE_DIR / "static")), name="static")
 
 # Routers
+app.include_router(auth_router)
 app.include_router(admin_dashboard_router)
 app.include_router(catalog_router)
 app.include_router(bookings_router)
 app.include_router(placeholders_router)
+
+
+@app.exception_handler(AuthRedirectException)
+async def auth_redirect_handler(_request: Request, exc: AuthRedirectException) -> RedirectResponse:
+    return RedirectResponse(url=exc.target, status_code=303)
+
+
+@app.exception_handler(ForbiddenPageException)
+async def forbidden_page_handler(request: Request, exc: ForbiddenPageException) -> Response:
+    required_label = "Admin" if exc.required_role == "admin" else "Pembeli"
+    current_label = "Admin" if exc.user.role == "admin" else "Pembeli"
+    return templates.TemplateResponse(
+        request=request,
+        name="forbidden.html",
+        status_code=403,
+        context={
+            "app_name": APP_NAME,
+            "user_name": exc.user.full_name,
+            "current_role_label": current_label,
+            "required_role_label": required_label,
+            "home_url": home_route_for_role(exc.user.role),
+        },
+    )
 
 
 @app.exception_handler(HTTPException)

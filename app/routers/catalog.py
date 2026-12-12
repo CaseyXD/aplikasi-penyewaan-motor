@@ -6,13 +6,15 @@ from datetime import date
 from pathlib import Path
 from typing import Literal, Optional
 
-from fastapi import APIRouter, HTTPException, Query, Request
+from fastapi import APIRouter, Depends, HTTPException, Query, Request
 from fastapi.responses import HTMLResponse
 from fastapi.templating import Jinja2Templates
 
-from app.config import APP_NAME, APP_VERSION, DEFAULT_BUYER_USERNAME
+from app.auth import require_buyer_api, require_buyer_page
+from app.config import APP_NAME, APP_VERSION
 from app.database import get_read_connection
 from app.schemas import (
+    AuthUserResponse,
     MotorBookedRange,
     MotorCatalogItem,
     MotorCatalogResponse,
@@ -40,15 +42,19 @@ SORT_CLAUSES: dict[str, str] = {
 
 
 @router.get("/katalog", response_class=HTMLResponse, include_in_schema=False)
-async def catalog_page(request: Request) -> HTMLResponse:
-    """Render the Motor Catalog & Search page (Feature 11)."""
+async def catalog_page(
+    request: Request,
+    current_user: AuthUserResponse = Depends(require_buyer_page),
+) -> HTMLResponse:
+    """Render the Motor Catalog & Search page (Feature 11 — buyer only)."""
     return templates.TemplateResponse(
         request=request,
         name="katalog_motor.html",
         context={
             "app_name": APP_NAME,
             "app_version": APP_VERSION,
-            "buyer_username": DEFAULT_BUYER_USERNAME,
+            "buyer_username": current_user.full_name,
+            "buyer_email": current_user.email,
         },
     )
 
@@ -57,6 +63,7 @@ async def catalog_page(request: Request) -> HTMLResponse:
     "/api/v1/motors/filters",
     response_model=MotorFilterOptionsResponse,
     summary="Opsi Filter Katalog Motor",
+    dependencies=[Depends(require_buyer_api)],
 )
 async def get_motor_filter_options() -> MotorFilterOptionsResponse:
     """Return available categories, transmissions, statuses, and price range from local SQLite."""
@@ -81,6 +88,7 @@ async def get_motor_filter_options() -> MotorFilterOptionsResponse:
     "/api/v1/motors",
     response_model=MotorCatalogResponse,
     summary="F-01/F-02 Katalog & Pencarian Motor",
+    dependencies=[Depends(require_buyer_api)],
 )
 async def list_motors(
     search: Optional[str] = Query(
@@ -214,6 +222,7 @@ async def list_motors(
     "/api/v1/motors/{motor_id}",
     response_model=MotorDetailResponse,
     summary="Detail Unit Motor & Jadwal Terpesan",
+    dependencies=[Depends(require_buyer_api)],
 )
 async def get_motor_detail(motor_id: int) -> MotorDetailResponse:
     """Return full specifications and active booked date ranges for a single motor."""

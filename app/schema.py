@@ -90,12 +90,49 @@ CREATE TABLE IF NOT EXISTS audit_logs (
     FOREIGN KEY (user_id) REFERENCES users(id) ON UPDATE CASCADE ON DELETE SET NULL
 );
 
+CREATE TABLE IF NOT EXISTS admin_notifications (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    event_type TEXT NOT NULL CHECK (event_type IN ('PESANAN_BARU', 'PEMBATALAN', 'UBAH_JADWAL')),
+    booking_code TEXT NOT NULL,
+    user_id INTEGER NULL,
+    title TEXT NOT NULL,
+    message TEXT NOT NULL,
+    is_read INTEGER NOT NULL DEFAULT 0 CHECK (is_read IN (0, 1)),
+    created_at TEXT NOT NULL DEFAULT (datetime('now')),
+    FOREIGN KEY (user_id) REFERENCES users(id) ON UPDATE CASCADE ON DELETE SET NULL
+);
+
+CREATE TABLE IF NOT EXISTS booking_change_requests (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    booking_id INTEGER NOT NULL,
+    requested_by_user_id INTEGER NOT NULL,
+    previous_status TEXT NOT NULL CHECK (previous_status IN ('Menunggu', 'Dikonfirmasi')),
+    requested_motor_id INTEGER NOT NULL,
+    requested_pickup_location_id INTEGER NOT NULL,
+    requested_start_date TEXT NOT NULL,
+    requested_end_date TEXT NOT NULL,
+    requested_duration_days INTEGER NOT NULL CHECK (requested_duration_days >= 1),
+    requested_daily_rate_snapshot INTEGER NOT NULL CHECK (requested_daily_rate_snapshot > 0),
+    requested_total_cost INTEGER NOT NULL CHECK (requested_total_cost > 0),
+    requested_notes TEXT NOT NULL DEFAULT '',
+    request_status TEXT NOT NULL DEFAULT 'Menunggu Konfirmasi'
+        CHECK (request_status IN ('Menunggu Konfirmasi', 'Disetujui', 'Ditolak')),
+    created_at TEXT NOT NULL DEFAULT (datetime('now')),
+    resolved_at TEXT NULL,
+    FOREIGN KEY (booking_id) REFERENCES bookings(id) ON UPDATE CASCADE ON DELETE CASCADE,
+    FOREIGN KEY (requested_by_user_id) REFERENCES users(id) ON UPDATE CASCADE ON DELETE RESTRICT,
+    FOREIGN KEY (requested_motor_id) REFERENCES motors(id) ON UPDATE CASCADE ON DELETE RESTRICT,
+    FOREIGN KEY (requested_pickup_location_id) REFERENCES pickup_locations(id) ON UPDATE CASCADE ON DELETE RESTRICT
+);
+
 CREATE INDEX IF NOT EXISTS idx_motors_status ON motors(status);
 CREATE INDEX IF NOT EXISTS idx_motors_category ON motors(category_id);
 CREATE INDEX IF NOT EXISTS idx_bookings_status ON bookings(status);
 CREATE INDEX IF NOT EXISTS idx_bookings_dates ON bookings(start_date, end_date);
 CREATE INDEX IF NOT EXISTS idx_bookings_user ON bookings(user_id);
 CREATE INDEX IF NOT EXISTS idx_audit_created ON audit_logs(created_at);
+CREATE INDEX IF NOT EXISTS idx_admin_notif_read ON admin_notifications(is_read, id DESC);
+CREATE INDEX IF NOT EXISTS idx_change_req_booking ON booking_change_requests(booking_id, request_status);
 """
 
 
@@ -124,6 +161,7 @@ def init_db(db_path: Path = DB_PATH) -> None:
 
         existing_users = conn.execute("SELECT COUNT(*) AS cnt FROM users").fetchone()["cnt"]
         if existing_users > 1:
+            _seed_initial_notifications_if_empty(conn)
             return
 
         admin_hash = hash_password("AdminBali2026!")
@@ -213,4 +251,38 @@ def init_db(db_path: Path = DB_PATH) -> None:
             VALUES (?, ?, ?, ?, ?, ?)
             """,
             (1, "INIT_DATABASE", "system", "0", "127.0.0.1", "Inisialisasi skema 3NF dan data placeholder awal."),
+        )
+        _seed_initial_notifications_if_empty(conn)
+
+
+def _seed_initial_notifications_if_empty(conn) -> None:
+    """Seed admin notifications for existing pending bookings if notification table is empty."""
+    notif_cnt = conn.execute("SELECT COUNT(*) AS cnt FROM admin_notifications").fetchone()["cnt"]
+    if notif_cnt > 0:
+        return
+
+    pending_rows = conn.execute(
+        """
+        SELECT b.booking_code, b.user_id, b.start_date, b.end_date,
+               u.full_name, m.brand, m.model
+        FROM bookings b
+        INNER JOIN users u ON b.user_id = u.id
+        INNER JOIN motors m ON b.motor_id = m.id
+        WHERE b.status = 'Menunggu'
+        ORDER BY b.id DESC
+        """
+    ).fetchall()
+
+    for row in pending_rows:
+        conn.execute(
+            """
+            INSERT INTO admin_notifications (event_type, booking_code, user_id, title, message, is_read)
+            VALUES ('PESANAN_BARU', ?, ?, ?, ?, 0)
+            """,
+            (
+                row["booking_code"],
+                row["user_id"],
+                f"Pesanan Baru Menunggu Konfirmasi ({row['booking_code']})",
+                f"Pembeli {row['full_name']} memesan {row['brand']} {row['model']} ({row['start_date']} s/d {row['end_date']}).",
+            ),
         )

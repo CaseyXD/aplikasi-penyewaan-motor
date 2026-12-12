@@ -4,7 +4,7 @@
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>{{ app_name }}</title>
-    <link rel="stylesheet" href="/static/css/admin.css">
+    <link rel="stylesheet" href="/static/css/admin.css?v=20261212-2">
 </head>
 <body>
     <div class="app-shell">
@@ -23,15 +23,7 @@
                     <span>Dashboard</span>
                 </a>
 
-                <div class="nav-section-label">Portal Pelanggan</div>
-                <a href="/katalog" class="nav-item">
-                    <span>Katalog &amp; Cari Motor</span>
-                </a>
-                <a href="/pemesanan" class="nav-item">
-                    <span>Pemesanan &amp; Sewa</span>
-                </a>
-
-                <div class="nav-section-label">Operasional</div>
+                <div class="nav-section-label">Operasional Admin</div>
                 <button type="button" class="nav-item nav-planned" data-title="Manajemen Motor" data-desc="Halaman pengelolaan armada motor, tarif sewa, dan ketersediaan unit sedang dalam tahap pengembangan.">
                     <span>Data Armada Motor</span>
                 </button>
@@ -46,11 +38,14 @@
                 <a href="/docs" target="_blank" rel="noopener noreferrer" class="nav-item">
                     <span>Dokumentasi API</span>
                 </a>
+                <button type="button" id="logout-btn" class="nav-item nav-logout">
+                    <span>Keluar (Logout)</span>
+                </button>
             </nav>
 
             <div class="sidebar-footer">
-                <div class="gantt-pill">BaliRide Rental System</div>
-                <div class="version-text">Panel Pengelola</div>
+                <div class="gantt-pill">{{ admin_name }}</div>
+                <div class="version-text">Admin • {{ admin_email }}</div>
             </div>
         </aside>
 
@@ -73,6 +68,27 @@
                 </div>
                 <button type="button" id="banner-close" class="banner-close" aria-label="Tutup">&times;</button>
             </div>
+
+            <div id="admin-action-feedback" class="banner hidden" role="status">
+                <span id="admin-action-text"></span>
+                <button type="button" id="admin-action-close" class="banner-close" aria-label="Tutup">&times;</button>
+            </div>
+
+            <section class="panel notif-panel" aria-label="Notifikasi Peringatan Admin">
+                <div class="panel-header">
+                    <div>
+                        <h2>Notifikasi Peringatan Aktivitas Pembeli</h2>
+                        <p class="panel-sub">Peringatan otomatis saat pembeli membuat pesanan baru, membatalkan, atau mengajukan ubah jadwal.</p>
+                    </div>
+                    <div class="topbar-actions">
+                        <span class="panel-tag notif-badge" id="notif-unread-badge">0 Belum Dibaca</span>
+                        <button type="button" id="mark-all-read-btn" class="btn-secondary-sm">Tandai Semua Dibaca</button>
+                    </div>
+                </div>
+                <div id="admin-notifications-list" class="notif-list">
+                    <div class="empty-cell">Memuat notifikasi...</div>
+                </div>
+            </section>
 
             <section class="kpi-grid" aria-label="Indikator Utama">
                 <article class="kpi-card">
@@ -144,10 +160,11 @@
                                 <th>Periode Sewa</th>
                                 <th>Total Biaya</th>
                                 <th>Status</th>
+                                <th>Aksi Admin</th>
                             </tr>
                         </thead>
                         <tbody id="bookings-tbody">
-                            <tr><td colspan="7" class="empty-cell">Memuat data...</td></tr>
+                            <tr><td colspan="8" class="empty-cell">Memuat data...</td></tr>
                         </tbody>
                     </table>
                 </div>
@@ -181,6 +198,25 @@
         </main>
     </div>
 
-    <script src="/static/js/admin_dashboard.js"></script>
+    <div id="admin-confirm-modal" class="modal-backdrop hidden" role="dialog" aria-modal="true" aria-labelledby="confirm-modal-title">
+        <div class="modal-card">
+            <div class="modal-header">
+                <div>
+                    <h2 id="confirm-modal-title">Konfirmasi Tindakan Admin</h2>
+                    <p id="confirm-modal-subtitle" class="panel-sub">-</p>
+                </div>
+                <button type="button" id="confirm-modal-close" class="modal-close" aria-label="Tutup">&times;</button>
+            </div>
+            <div id="confirm-modal-details" class="modal-details-box"></div>
+            <div id="confirm-modal-warning" class="modal-warning-box"></div>
+            <div class="modal-actions">
+                <button type="button" id="confirm-modal-cancel" class="btn-secondary-sm">Batal</button>
+                <button type="button" id="confirm-modal-submit" class="btn-primary">Ya, Konfirmasi</button>
+            </div>
+        </div>
+    </div>
+
+    <script src="/static/js/session_actions.js?v=20261212-2"></script>
+    <script src="/static/js/admin_dashboard.js?v=20261212-2"></script>
 </body>
 </html>

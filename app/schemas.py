@@ -11,6 +11,9 @@ from pydantic import BaseModel, Field, field_validator, model_validator
 BookingStatus = Literal["Menunggu", "Dikonfirmasi", "Berjalan", "Selesai", "Dibatalkan"]
 MotorStatus = Literal["Tersedia", "Disewa", "Perawatan"]
 TransmissionType = Literal["Automatic", "Manual"]
+UserRole = Literal["admin", "customer"]
+NotificationEventType = Literal["PESANAN_BARU", "PEMBATALAN", "UBAH_JADWAL"]
+ChangeRequestStatus = Literal["Menunggu Konfirmasi", "Disetujui", "Ditolak"]
 
 _EMAIL_RE = re.compile(r"^[^@\s]+@[^@\s]+\.[^@\s]+$")
 _PHONE_RE = re.compile(r"^[0-9+\-\s()]{8,25}$")
@@ -50,6 +53,23 @@ class DashboardKPI(BaseModel):
     fleet_by_status: FleetStatusSummary
 
 
+class BookingChangeRequestInfo(BaseModel):
+    id: int
+    previous_status: Literal["Menunggu", "Dikonfirmasi"]
+    requested_motor_id: int
+    requested_motor_name: str
+    requested_plate_number: str
+    requested_pickup_location_id: int
+    requested_pickup_location: str
+    requested_start_date: str
+    requested_end_date: str
+    requested_duration_days: int
+    requested_total_cost: int
+    requested_notes: str
+    request_status: ChangeRequestStatus
+    created_at: str
+
+
 class RecentBookingItem(BaseModel):
     id: int
     booking_code: str
@@ -57,12 +77,14 @@ class RecentBookingItem(BaseModel):
     customer_phone: str
     motor_name: str
     plate_number: str
+    motor_status: Optional[MotorStatus] = None
     pickup_location: str
     start_date: str
     end_date: str
     duration_days: int
     total_cost: int
     status: BookingStatus
+    pending_change_request: Optional[BookingChangeRequestInfo] = None
 
 
 class FleetOverviewItem(BaseModel):
@@ -86,12 +108,85 @@ class SecurityPostureSummary(BaseModel):
     recent_audit_events: int
 
 
+class AdminNotificationItem(BaseModel):
+    id: int
+    event_type: NotificationEventType
+    booking_code: str
+    title: str
+    message: str
+    is_read: bool
+    created_at: str
+
+
 class AdminDashboardResponse(BaseModel):
     kpi: DashboardKPI
     recent_bookings: list[RecentBookingItem]
     fleet_overview: list[FleetOverviewItem]
     security_posture: SecurityPostureSummary
+    notifications: list[AdminNotificationItem] = Field(default_factory=list)
+    unread_notification_count: int = 0
     gantt_phase_info: dict[str, str] = Field(default_factory=dict)
+
+
+# --- Fitur Autentikasi & RBAC ---
+
+
+class LoginRequest(BaseModel):
+    email: str = Field(..., min_length=5, max_length=120)
+    password: str = Field(..., min_length=8, max_length=128)
+
+    @field_validator("email")
+    @classmethod
+    def validate_login_email(cls, value: str) -> str:
+        cleaned = value.strip().lower()
+        if not _EMAIL_RE.match(cleaned):
+            raise ValueError("Format email tidak valid.")
+        return cleaned
+
+
+class RegisterBuyerRequest(BaseModel):
+    full_name: str = Field(..., min_length=2, max_length=100)
+    email: str = Field(..., min_length=5, max_length=120)
+    phone: str = Field(..., min_length=8, max_length=25)
+    password: str = Field(..., min_length=8, max_length=128)
+
+    @field_validator("full_name")
+    @classmethod
+    def validate_full_name(cls, value: str) -> str:
+        cleaned = value.strip()
+        if len(cleaned) < 2:
+            raise ValueError("Nama lengkap minimal 2 karakter.")
+        return cleaned
+
+    @field_validator("email")
+    @classmethod
+    def validate_reg_email(cls, value: str) -> str:
+        cleaned = value.strip().lower()
+        if not _EMAIL_RE.match(cleaned):
+            raise ValueError("Format email tidak valid.")
+        return cleaned
+
+    @field_validator("phone")
+    @classmethod
+    def validate_reg_phone(cls, value: str) -> str:
+        cleaned = value.strip()
+        if not _PHONE_RE.match(cleaned):
+            raise ValueError("Format nomor telepon tidak valid.")
+        return cleaned
+
+
+class AuthUserResponse(BaseModel):
+    id: int
+    full_name: str
+    email: str
+    phone: str
+    role: UserRole
+
+
+class AuthLoginResponse(BaseModel):
+    message: str
+    redirect_to: str
+    user: AuthUserResponse
 
 
 # --- Fitur 11: Katalog & Pencarian Motor ---
@@ -224,6 +319,7 @@ class BookingItem(BaseModel):
     motor_id: int
     motor_name: str
     plate_number: str
+    motor_status: Optional[MotorStatus] = None
     category_name: str
     pickup_location_id: int
     pickup_location: str
@@ -236,6 +332,8 @@ class BookingItem(BaseModel):
     status: BookingStatus
     notes: str
     created_at: str
+    can_auto_cancel: bool = False
+    pending_change_request: Optional[BookingChangeRequestInfo] = None
 
 
 class BookingListResponse(BaseModel):
@@ -272,3 +370,15 @@ class BookingUpdateRequest(BaseModel):
 class BookingDeleteResponse(BaseModel):
     message: str
     booking_code: str
+
+
+class BookingChangeSubmitResponse(BaseModel):
+    message: str
+    booking: BookingItem
+
+
+class AdminBookingActionResponse(BaseModel):
+    message: str
+    booking_code: str
+    booking_status: BookingStatus
+    motor_status: MotorStatus

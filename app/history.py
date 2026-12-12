@@ -56,3 +56,50 @@ def load_cancelled_booking_history(
         items.append(item)
 
     return items
+
+
+def load_pending_change_requests_map(
+    conn: sqlite3.Connection,
+    booking_ids: list[int],
+) -> dict[int, dict[str, Any]]:
+    """Return latest unresolved ('Menunggu Konfirmasi') change requests keyed by booking_id."""
+    if not booking_ids:
+        return {}
+
+    placeholders = ",".join("?" for _ in booking_ids)
+    rows = conn.execute(
+        f"""
+        SELECT
+            cr.id,
+            cr.booking_id,
+            cr.previous_status,
+            cr.requested_motor_id,
+            (m.brand || ' ' || m.model) AS requested_motor_name,
+            m.plate_number AS requested_plate_number,
+            cr.requested_pickup_location_id,
+            pl.name AS requested_pickup_location,
+            cr.requested_start_date,
+            cr.requested_end_date,
+            cr.requested_duration_days,
+            cr.requested_total_cost,
+            cr.requested_notes,
+            cr.request_status,
+            cr.created_at
+        FROM booking_change_requests cr
+        INNER JOIN motors m ON cr.requested_motor_id = m.id
+        INNER JOIN pickup_locations pl ON cr.requested_pickup_location_id = pl.id
+        WHERE cr.booking_id IN ({placeholders})
+          AND cr.request_status = 'Menunggu Konfirmasi'
+        ORDER BY cr.id DESC
+        """,
+        booking_ids,
+    ).fetchall()
+
+    result: dict[int, dict[str, Any]] = {}
+    for row in rows:
+        bid = int(row["booking_id"])
+        if bid not in result:
+            data = dict(row)
+            data.pop("booking_id", None)
+            result[bid] = data
+    return result
