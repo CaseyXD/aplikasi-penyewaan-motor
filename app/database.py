@@ -7,12 +7,12 @@ from contextlib import contextmanager
 from pathlib import Path
 from typing import Iterator
 
-from app.config import DATA_DIR, DB_PATH
+from app.config import DATABASE_DIR, DB_PATH
 
 
-def ensure_data_dir(db_path: Path = DB_PATH) -> Path:
-    """Ensure the local data directory exists and resolve the DB path safely."""
-    DATA_DIR.mkdir(parents=True, exist_ok=True)
+def ensure_database_dir(db_path: Path = DB_PATH) -> Path:
+    """Ensure the local database directory exists and resolve the DB path safely."""
+    DATABASE_DIR.mkdir(parents=True, exist_ok=True)
     resolved = db_path.resolve()
     resolved.parent.mkdir(parents=True, exist_ok=True)
     return resolved
@@ -27,7 +27,7 @@ def _apply_common_pragmas(conn: sqlite3.Connection) -> None:
 @contextmanager
 def get_write_connection(db_path: Path = DB_PATH) -> Iterator[sqlite3.Connection]:
     """Open a read-write SQLite connection with WAL mode, FK enforcement, and safe rollback."""
-    resolved = ensure_data_dir(db_path)
+    resolved = ensure_database_dir(db_path)
     conn = sqlite3.connect(str(resolved), timeout=10.0, isolation_level="DEFERRED")
     conn.row_factory = sqlite3.Row
     try:
@@ -47,7 +47,7 @@ def get_write_connection(db_path: Path = DB_PATH) -> Iterator[sqlite3.Connection
 @contextmanager
 def get_read_connection(db_path: Path = DB_PATH) -> Iterator[sqlite3.Connection]:
     """Open a least-privilege read-only SQLite connection for dashboard queries."""
-    resolved = ensure_data_dir(db_path)
+    resolved = ensure_database_dir(db_path)
     uri = f"file:{resolved.as_posix()}?mode=ro"
     conn = sqlite3.connect(uri, uri=True, timeout=10.0)
     conn.row_factory = sqlite3.Row

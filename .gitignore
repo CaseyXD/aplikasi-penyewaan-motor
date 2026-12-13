@@ -12,10 +12,10 @@ venv/
 !.env.example
 
 # Local SQLite Database
-data/*.db
-data/*.db-wal
-data/*.db-shm
-data/*.db-journal
+database/*.db
+database/*.db-wal
+database/*.db-shm
+database/*.db-journal
 
 # Logs
 logs/

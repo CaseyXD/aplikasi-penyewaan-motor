@@ -14,16 +14,16 @@ from fastapi.templating import Jinja2Templates
 
 from app.auth import AuthRedirectException, ForbiddenPageException, home_route_for_role
 from app.config import APP_NAME, APP_VERSION, HOST, PORT
-from app.routers.admin_dashboard import router as admin_dashboard_router
-from app.routers.auth import router as auth_router
-from app.routers.bookings import router as bookings_router
-from app.routers.catalog import router as catalog_router
-from app.routers.placeholders import router as placeholders_router
+from app.controllers.admin_dashboard import router as admin_dashboard_router
+from app.controllers.auth import router as auth_router
+from app.controllers.bookings import router as bookings_router
+from app.controllers.catalog import router as catalog_router
+from app.controllers.placeholders import router as placeholders_router
 from app.schema import init_db
 from app.security import RateLimitMiddleware, SecurityHeadersMiddleware
 
 BASE_DIR = Path(__file__).resolve().parent
-templates = Jinja2Templates(directory=str(BASE_DIR / "templates"))
+pages = Jinja2Templates(directory=str(BASE_DIR / "pages"))
 
 
 @asynccontextmanager
@@ -50,7 +50,7 @@ app.add_middleware(RateLimitMiddleware)
 # Static files (CSS & JS only — database folder is never mounted!)
 app.mount("/static", StaticFiles(directory=str(BASE_DIR / "static")), name="static")
 
-# Routers
+# Controllers (proses & endpoint per halaman)
 app.include_router(auth_router)
 app.include_router(admin_dashboard_router)
 app.include_router(catalog_router)
@@ -67,7 +67,7 @@ async def auth_redirect_handler(_request: Request, exc: AuthRedirectException) -
 async def forbidden_page_handler(request: Request, exc: ForbiddenPageException) -> Response:
     required_label = "Admin" if exc.required_role == "admin" else "Pembeli"
     current_label = "Admin" if exc.user.role == "admin" else "Pembeli"
-    return templates.TemplateResponse(
+    return pages.TemplateResponse(
         request=request,
         name="forbidden.html",
         status_code=403,

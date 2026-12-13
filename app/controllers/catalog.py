@@ -26,7 +26,7 @@ from app.schemas import (
 )
 
 BASE_DIR = Path(__file__).resolve().parent.parent.parent
-templates = Jinja2Templates(directory=str(BASE_DIR / "templates"))
+templates = Jinja2Templates(directory=str(BASE_DIR / "pages"))
 
 router = APIRouter(tags=["Katalog & Pencarian Motor (F-01/F-02)"])
 

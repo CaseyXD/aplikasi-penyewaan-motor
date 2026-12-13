@@ -25,7 +25,7 @@ from app.schemas import (
 from app.security import create_signed_token, hash_password, verify_password
 
 BASE_DIR = Path(__file__).resolve().parent.parent.parent
-templates = Jinja2Templates(directory=str(BASE_DIR / "templates"))
+templates = Jinja2Templates(directory=str(BASE_DIR / "pages"))
 
 router = APIRouter(tags=["Autentikasi & Hak Akses (F-07)"])
 

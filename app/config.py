@@ -14,9 +14,9 @@ APP_NAME: str = "BaliRide Admin — Sistem Penyewaan Motor Bali"
 APP_VERSION: str = "0.1.0-admin-dashboard"
 ENVIRONMENT: str = os.getenv("APP_ENV", "development")
 
-# Local SQLite database stored inside the project workspace under data/
-DATA_DIR: Path = BASE_DIR / "data"
-DB_PATH: Path = Path(os.getenv("DB_PATH", str(DATA_DIR / "rental_motor_bali.db")))
+# Local SQLite database stored inside the project workspace under database/
+DATABASE_DIR: Path = BASE_DIR / "database"
+DB_PATH: Path = Path(os.getenv("DB_PATH", str(DATABASE_DIR / "rental_motor_bali.db")))
 
 # Ephemeral fallback secret for local dev only; production must set APP_SECRET_KEY in .env
 SECRET_KEY: str = os.getenv("APP_SECRET_KEY") or secrets.token_urlsafe(48)

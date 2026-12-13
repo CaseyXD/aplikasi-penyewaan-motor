@@ -113,7 +113,7 @@ def test_sql_injection_resistance_and_input_validation():
         assert bad_status.status_code == 422
         assert bad_status.json()["error"]["code"] == "VALIDATION_ERROR"
 
-        db_leak = client.get("/data/rental_motor_bali.db")
+        db_leak = client.get("/database/rental_motor_bali.db")
         assert db_leak.status_code == 404
 
 

@@ -40,7 +40,7 @@ from app.schemas import (
 )
 
 BASE_DIR = Path(__file__).resolve().parent.parent.parent
-templates = Jinja2Templates(directory=str(BASE_DIR / "templates"))
+templates = Jinja2Templates(directory=str(BASE_DIR / "pages"))
 
 router = APIRouter(tags=["Admin Dashboard (F-10)"])
 
@@ -270,7 +270,7 @@ async def get_admin_dashboard_data(
 
         security_posture = SecurityPostureSummary(
             db_engine="SQLite 3 (3NF + Parameterized Queries)",
-            db_location=f"data/{DB_PATH.name}",
+            db_location=f"database/{DB_PATH.name}",
             journal_mode=str(journal_mode).upper(),
             foreign_keys_enabled=fk_enabled,
             read_only_dashboard_queries=True,
