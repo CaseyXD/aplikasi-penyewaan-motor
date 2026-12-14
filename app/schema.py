@@ -54,6 +54,8 @@ CREATE TABLE IF NOT EXISTS motor_images (
     id INTEGER PRIMARY KEY AUTOINCREMENT,
     motor_id INTEGER NOT NULL,
     image_url TEXT NOT NULL,
+    content_type TEXT NOT NULL DEFAULT 'image/jpeg',
+    image_data BLOB NULL,
     sort_order INTEGER NOT NULL DEFAULT 0,
     created_at TEXT NOT NULL DEFAULT (datetime('now')),
     FOREIGN KEY (motor_id) REFERENCES motors(id) ON UPDATE CASCADE ON DELETE CASCADE
@@ -159,6 +161,15 @@ def init_db(db_path: Path = DB_PATH) -> None:
         }
         if "description" not in motor_cols:
             conn.execute("ALTER TABLE motors ADD COLUMN description TEXT NOT NULL DEFAULT ''")
+
+        img_cols = {
+            row["name"]
+            for row in conn.execute("PRAGMA table_info(motor_images)").fetchall()
+        }
+        if "content_type" not in img_cols:
+            conn.execute("ALTER TABLE motor_images ADD COLUMN content_type TEXT NOT NULL DEFAULT 'image/jpeg'")
+        if "image_data" not in img_cols:
+            conn.execute("ALTER TABLE motor_images ADD COLUMN image_data BLOB NULL")
 
         buyer_exists = conn.execute(
             "SELECT 1 FROM users WHERE LOWER(email) = LOWER(?)",

@@ -8,7 +8,7 @@ from pathlib import Path
 from typing import Literal, Optional
 
 from fastapi import APIRouter, Depends, File, Form, HTTPException, Query, Request, UploadFile, status
-from fastapi.responses import HTMLResponse
+from fastapi.responses import HTMLResponse, Response
 from fastapi.templating import Jinja2Templates
 from pydantic import BaseModel
 
@@ -66,11 +66,11 @@ def _safe_delete_image_file(image_url: str) -> None:
             pass
 
 
-async def _save_uploaded_images(
+async def _read_validated_images(
     files: list[UploadFile],
     max_allowed: int,
-) -> list[str]:
-    """Validate and persist uploaded image files safely under static/uploads/motors/."""
+) -> list[tuple[str, bytes]]:
+    """Validate uploaded images and return (content_type, raw_bytes) pairs to store in SQLite BLOB."""
     real_files = [f for f in files if f and f.filename]
     if not real_files:
         return []
@@ -80,42 +80,50 @@ async def _save_uploaded_images(
             detail=f"Maksimal {MAX_MOTOR_IMAGES} gambar per armada. Sisa slot saat ini: {max_allowed}.",
         )
 
-    MOTOR_UPLOAD_DIR.mkdir(parents=True, exist_ok=True)
-    saved_urls: list[str] = []
+    ext_to_mime = {
+        ".jpg": "image/jpeg",
+        ".jpeg": "image/jpeg",
+        ".png": "image/png",
+        ".webp": "image/webp",
+    }
+    results: list[tuple[str, bytes]] = []
 
-    try:
-        for upload in real_files:
-            ext = Path(upload.filename or "").suffix.lower()
-            if ext not in ALLOWED_EXTENSIONS:
-                raise HTTPException(
-                    status_code=400,
-                    detail="Format gambar tidak didukung. Gunakan JPG, JPEG, PNG, atau WEBP.",
-                )
-            if upload.content_type and upload.content_type not in ALLOWED_CONTENT_TYPES:
-                raise HTTPException(
-                    status_code=400,
-                    detail="Tipe file gambar tidak valid. Gunakan JPG, PNG, atau WEBP.",
-                )
+    for upload in real_files:
+        ext = Path(upload.filename or "").suffix.lower()
+        if ext not in ALLOWED_EXTENSIONS:
+            raise HTTPException(
+                status_code=400,
+                detail="Format gambar tidak didukung. Gunakan JPG, JPEG, PNG, atau WEBP.",
+            )
+        mime = upload.content_type if upload.content_type in ALLOWED_CONTENT_TYPES else ext_to_mime[ext]
+        data = await upload.read()
+        if len(data) == 0:
+            continue
+        if len(data) > MAX_IMAGE_SIZE_BYTES:
+            raise HTTPException(
+                status_code=400,
+                detail="Ukuran gambar melebihi batas maksimal 5 MB per file.",
+            )
+        results.append((mime, data))
 
-            data = await upload.read()
-            if len(data) == 0:
-                continue
-            if len(data) > MAX_IMAGE_SIZE_BYTES:
-                raise HTTPException(
-                    status_code=400,
-                    detail="Ukuran gambar melebihi batas maksimal 5 MB per file.",
-                )
+    return results
 
-            safe_name = f"{uuid.uuid4().hex}{ext}"
-            dest = MOTOR_UPLOAD_DIR / safe_name
-            dest.write_bytes(data)
-            saved_urls.append(f"/static/uploads/motors/{safe_name}")
-    except Exception:
-        for url in saved_urls:
-            _safe_delete_image_file(url)
-        raise
 
-    return saved_urls
+def _insert_images_to_db(conn, motor_id: int, images: list[tuple[str, bytes]], start_order: int = 0) -> None:
+    """Persist image binaries directly inside motor_images table and point image_url to the DB endpoint."""
+    for offset, (mime, raw_bytes) in enumerate(images):
+        cur = conn.execute(
+            """
+            INSERT INTO motor_images (motor_id, image_url, content_type, image_data, sort_order)
+            VALUES (?, '', ?, ?, ?)
+            """,
+            (motor_id, mime, raw_bytes, start_order + offset),
+        )
+        img_id = int(cur.lastrowid)
+        conn.execute(
+            "UPDATE motor_images SET image_url = ? WHERE id = ?",
+            (f"/api/v1/motors/images/{img_id}", img_id),
+        )
 
 
 def _validate_required_fields(
@@ -242,6 +250,23 @@ async def admin_motor_edit_page(
 # --- REST APIs ---
 
 
+@router.get("/api/v1/motors/images/{image_id}", summary="Ambil Gambar Armada dari Database")
+async def serve_motor_image(image_id: int) -> Response:
+    """Serve a motor image stored directly inside the SQLite motor_images BLOB column."""
+    with get_read_connection() as conn:
+        row = conn.execute(
+            "SELECT content_type, image_data FROM motor_images WHERE id = ?",
+            (image_id,),
+        ).fetchone()
+    if row is None or row["image_data"] is None:
+        raise HTTPException(status_code=404, detail="Gambar tidak ditemukan.")
+    return Response(
+        content=bytes(row["image_data"]),
+        media_type=row["content_type"] or "image/jpeg",
+        headers={"Cache-Control": "public, max-age=3600"},
+    )
+
+
 @router.get("/api/v1/admin/motor-categories", summary="Daftar Kategori Armada Motor")
 async def list_admin_motor_categories(
     _admin: AuthUserResponse = Depends(require_admin_api),
@@ -357,80 +382,68 @@ async def create_admin_motor(
     clean_specs = specs_summary.strip()
     clean_plate = plate_number.strip().upper() or f"DK {secrets.randbelow(8999) + 1000} {secrets.token_hex(1).upper()}"
 
-    saved_urls = await _save_uploaded_images(images, max_allowed=MAX_MOTOR_IMAGES)
+    validated_images = await _read_validated_images(images, max_allowed=MAX_MOTOR_IMAGES)
     client_ip = request.client.host if request.client else "unknown"
 
-    try:
-        with get_write_connection() as conn:
-            resolved_cat_id = category_id
-            if resolved_cat_id is None:
-                cat_row = conn.execute("SELECT id FROM motor_categories ORDER BY id ASC LIMIT 1").fetchone()
-                if cat_row is None:
-                    raise HTTPException(status_code=400, detail="Kategori motor belum tersedia.")
-                resolved_cat_id = int(cat_row["id"])
-            else:
-                exists_cat = conn.execute("SELECT 1 FROM motor_categories WHERE id = ?", (resolved_cat_id,)).fetchone()
-                if exists_cat is None:
-                    raise HTTPException(status_code=404, detail="Kategori motor tidak ditemukan.")
+    with get_write_connection() as conn:
+        resolved_cat_id = category_id
+        if resolved_cat_id is None:
+            cat_row = conn.execute("SELECT id FROM motor_categories ORDER BY id ASC LIMIT 1").fetchone()
+            if cat_row is None:
+                raise HTTPException(status_code=400, detail="Kategori motor belum tersedia.")
+            resolved_cat_id = int(cat_row["id"])
+        else:
+            exists_cat = conn.execute("SELECT 1 FROM motor_categories WHERE id = ?", (resolved_cat_id,)).fetchone()
+            if exists_cat is None:
+                raise HTTPException(status_code=404, detail="Kategori motor tidak ditemukan.")
 
-            dup_plate = conn.execute(
-                "SELECT 1 FROM motors WHERE UPPER(plate_number) = UPPER(?)",
-                (clean_plate,),
-            ).fetchone()
-            if dup_plate is not None:
-                raise HTTPException(status_code=409, detail=f"Plat nomor '{clean_plate}' sudah terdaftar.")
+        dup_plate = conn.execute(
+            "SELECT 1 FROM motors WHERE UPPER(plate_number) = UPPER(?)",
+            (clean_plate,),
+        ).fetchone()
+        if dup_plate is not None:
+            raise HTTPException(status_code=409, detail=f"Plat nomor '{clean_plate}' sudah terdaftar.")
 
-            cur = conn.execute(
-                """
-                INSERT INTO motors (
-                    category_id, plate_number, brand, model, year, cc,
-                    transmission, daily_rate, status, specs_summary, description
-                )
-                VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
-                """,
-                (
-                    resolved_cat_id,
-                    clean_plate,
-                    clean_brand,
-                    clean_name,
-                    clean_year,
-                    clean_cc,
-                    clean_trans,
-                    daily_rate,
-                    motor_status,
-                    clean_specs,
-                    clean_desc,
-                ),
+        cur = conn.execute(
+            """
+            INSERT INTO motors (
+                category_id, plate_number, brand, model, year, cc,
+                transmission, daily_rate, status, specs_summary, description
             )
-            motor_id = int(cur.lastrowid)
+            VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+            """,
+            (
+                resolved_cat_id,
+                clean_plate,
+                clean_brand,
+                clean_name,
+                clean_year,
+                clean_cc,
+                clean_trans,
+                daily_rate,
+                motor_status,
+                clean_specs,
+                clean_desc,
+            ),
+        )
+        motor_id = int(cur.lastrowid)
 
-            for idx, img_url in enumerate(saved_urls):
-                conn.execute(
-                    """
-                    INSERT INTO motor_images (motor_id, image_url, sort_order)
-                    VALUES (?, ?, ?)
-                    """,
-                    (motor_id, img_url, idx),
-                )
+        _insert_images_to_db(conn, motor_id, validated_images, start_order=0)
 
-            conn.execute(
-                """
-                INSERT INTO audit_logs (user_id, action, target_table, target_id, ip_address, details)
-                VALUES (?, 'CREATE_MOTOR', 'motors', ?, ?, ?)
-                """,
-                (
-                    admin.id,
-                    str(motor_id),
-                    client_ip,
-                    f"Admin menambah armada {clean_brand} {clean_name} ({clean_plate}, Rp{daily_rate:,}, {len(saved_urls)} gambar).",
-                ),
-            )
+        conn.execute(
+            """
+            INSERT INTO audit_logs (user_id, action, target_table, target_id, ip_address, details)
+            VALUES (?, 'CREATE_MOTOR', 'motors', ?, ?, ?)
+            """,
+            (
+                admin.id,
+                str(motor_id),
+                client_ip,
+                f"Admin menambah armada {clean_brand} {clean_name} ({clean_plate}, Rp{daily_rate:,}, {len(validated_images)} gambar).",
+            ),
+        )
 
-            created = _fetch_motor_detail(conn, motor_id)
-    except Exception:
-        for url in saved_urls:
-            _safe_delete_image_file(url)
-        raise
+        created = _fetch_motor_detail(conn, motor_id)
 
     return {
         "message": f"Armada '{clean_name}' berhasil ditambahkan.",
@@ -473,7 +486,7 @@ async def update_admin_motor(
         )
 
     remaining_slots = max(0, MAX_MOTOR_IMAGES - existing_img_cnt)
-    saved_urls = await _save_uploaded_images(images, max_allowed=remaining_slots)
+    validated_images = await _read_validated_images(images, max_allowed=remaining_slots)
 
     clean_trans = transmission if transmission in VALID_TRANSMISSIONS else existing["transmission"]
     clean_year = year if (year is not None and 2015 <= year <= 2030) else existing["year"]
@@ -483,69 +496,55 @@ async def update_admin_motor(
     clean_specs = specs_summary.strip()
     resolved_cat_id = category_id if category_id is not None else existing["category_id"]
 
-    try:
-        with get_write_connection() as conn:
-            dup_plate = conn.execute(
-                "SELECT 1 FROM motors WHERE UPPER(plate_number) = UPPER(?) AND id != ?",
-                (clean_plate, motor_id),
-            ).fetchone()
-            if dup_plate is not None:
-                raise HTTPException(status_code=409, detail=f"Plat nomor '{clean_plate}' sudah digunakan unit lain.")
+    with get_write_connection() as conn:
+        dup_plate = conn.execute(
+            "SELECT 1 FROM motors WHERE UPPER(plate_number) = UPPER(?) AND id != ?",
+            (clean_plate, motor_id),
+        ).fetchone()
+        if dup_plate is not None:
+            raise HTTPException(status_code=409, detail=f"Plat nomor '{clean_plate}' sudah digunakan unit lain.")
 
-            conn.execute(
-                """
-                UPDATE motors
-                SET category_id = ?, plate_number = ?, brand = ?, model = ?,
-                    year = ?, cc = ?, transmission = ?, daily_rate = ?,
-                    status = ?, specs_summary = ?, description = ?,
-                    updated_at = datetime('now')
-                WHERE id = ?
-                """,
-                (
-                    resolved_cat_id,
-                    clean_plate,
-                    clean_brand,
-                    clean_name,
-                    clean_year,
-                    clean_cc,
-                    clean_trans,
-                    daily_rate,
-                    motor_status,
-                    clean_specs,
-                    clean_desc,
-                    motor_id,
-                ),
-            )
+        conn.execute(
+            """
+            UPDATE motors
+            SET category_id = ?, plate_number = ?, brand = ?, model = ?,
+                year = ?, cc = ?, transmission = ?, daily_rate = ?,
+                status = ?, specs_summary = ?, description = ?,
+                updated_at = datetime('now')
+            WHERE id = ?
+            """,
+            (
+                resolved_cat_id,
+                clean_plate,
+                clean_brand,
+                clean_name,
+                clean_year,
+                clean_cc,
+                clean_trans,
+                daily_rate,
+                motor_status,
+                clean_specs,
+                clean_desc,
+                motor_id,
+            ),
+        )
 
-            next_order = existing_img_cnt
-            for img_url in saved_urls:
-                conn.execute(
-                    """
-                    INSERT INTO motor_images (motor_id, image_url, sort_order)
-                    VALUES (?, ?, ?)
-                    """,
-                    (motor_id, img_url, next_order),
-                )
-                next_order += 1
+        _insert_images_to_db(conn, motor_id, validated_images, start_order=existing_img_cnt)
 
-            conn.execute(
-                """
-                INSERT INTO audit_logs (user_id, action, target_table, target_id, ip_address, details)
-                VALUES (?, 'UPDATE_MOTOR', 'motors', ?, ?, ?)
-                """,
-                (
-                    admin.id,
-                    str(motor_id),
-                    client_ip,
-                    f"Admin memperbarui armada {clean_brand} {clean_name} ({clean_plate}, status {motor_status}).",
-                ),
-            )
+        conn.execute(
+            """
+            INSERT INTO audit_logs (user_id, action, target_table, target_id, ip_address, details)
+            VALUES (?, 'UPDATE_MOTOR', 'motors', ?, ?, ?)
+            """,
+            (
+                admin.id,
+                str(motor_id),
+                client_ip,
+                f"Admin memperbarui armada {clean_brand} {clean_name} ({clean_plate}, status {motor_status}).",
+            ),
+        )
 
-            updated = _fetch_motor_detail(conn, motor_id)
-    except Exception:
-        for url in saved_urls:
-            _safe_delete_image_file(url)
-        raise
+        updated = _fetch_motor_detail(conn, motor_id)
 
     return {
         "message": f"Armada '{clean_name}' berhasil diperbarui.",
