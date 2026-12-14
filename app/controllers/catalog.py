@@ -59,6 +59,26 @@ async def catalog_page(
     )
 
 
+@router.get("/katalog/{motor_id}", response_class=HTMLResponse, include_in_schema=False)
+async def catalog_detail_page(
+    motor_id: int,
+    request: Request,
+    current_user: AuthUserResponse = Depends(require_buyer_page),
+) -> HTMLResponse:
+    """Render the Shopee-style Motor Detail page with breadcrumb, gallery, and description."""
+    return templates.TemplateResponse(
+        request=request,
+        name="katalog_detail.html",
+        context={
+            "app_name": APP_NAME,
+            "app_version": APP_VERSION,
+            "motor_id": motor_id,
+            "buyer_username": current_user.full_name,
+            "buyer_email": current_user.email,
+        },
+    )
+
+
 @router.get(
     "/api/v1/motors/filters",
     response_model=MotorFilterOptionsResponse,
@@ -139,7 +159,15 @@ async def list_motors(
             m.transmission,
             m.daily_rate,
             m.status,
-            m.specs_summary
+            m.specs_summary,
+            m.description,
+            (
+                SELECT mi.image_url
+                FROM motor_images mi
+                WHERE mi.motor_id = m.id
+                ORDER BY mi.sort_order ASC, mi.id ASC
+                LIMIT 1
+            ) AS cover_image
         FROM motors m
         INNER JOIN motor_categories mc ON m.category_id = mc.id
         WHERE 1 = 1
@@ -242,7 +270,8 @@ async def get_motor_detail(motor_id: int) -> MotorDetailResponse:
                 m.transmission,
                 m.daily_rate,
                 m.status,
-                m.specs_summary
+                m.specs_summary,
+                m.description
             FROM motors m
             INNER JOIN motor_categories mc ON m.category_id = mc.id
             WHERE m.id = ?
@@ -252,6 +281,16 @@ async def get_motor_detail(motor_id: int) -> MotorDetailResponse:
 
         if row is None:
             raise HTTPException(status_code=404, detail="Unit motor tidak ditemukan.")
+
+        img_rows = conn.execute(
+            """
+            SELECT image_url
+            FROM motor_images
+            WHERE motor_id = ?
+            ORDER BY sort_order ASC, id ASC
+            """,
+            (motor_id,),
+        ).fetchall()
 
         booked_rows = conn.execute(
             """
@@ -265,8 +304,11 @@ async def get_motor_detail(motor_id: int) -> MotorDetailResponse:
         ).fetchall()
 
     data = dict(row)
+    images = [str(r["image_url"]) for r in img_rows]
     return MotorDetailResponse(
         **data,
+        cover_image=images[0] if images else None,
+        images=images,
         available_for_dates=data["status"] == "Tersedia",
         booked_ranges=[MotorBookedRange(**dict(b)) for b in booked_rows],
     )

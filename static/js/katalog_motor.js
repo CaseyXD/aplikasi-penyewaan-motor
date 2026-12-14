@@ -8,21 +8,26 @@
     });
 
     const el = {
-        form: document.getElementById("catalog-filter-form"),
+        shell: document.getElementById("catalog-shell"),
+        sidebar: document.getElementById("filter-sidebar"),
+        toggleSidebarBtn: document.getElementById("toggle-sidebar-btn"),
+        searchForm: document.getElementById("catalog-search-form"),
         search: document.getElementById("filter-search"),
         category: document.getElementById("filter-category"),
         transmission: document.getElementById("filter-transmission"),
         maxRate: document.getElementById("filter-max-rate"),
-        startDate: document.getElementById("filter-start-date"),
-        endDate: document.getElementById("filter-end-date"),
         status: document.getElementById("filter-status"),
-        sort: document.getElementById("filter-sort"),
         onlyAvailable: document.getElementById("filter-only-available"),
         resetBtn: document.getElementById("reset-filters-btn"),
         alert: document.getElementById("catalog-alert"),
-        badge: document.getElementById("catalog-availability-badge"),
+        heading: document.getElementById("catalog-heading"),
+        bcLabel: document.getElementById("catalog-bc-label"),
         resultsCount: document.getElementById("results-count"),
         grid: document.getElementById("motor-grid"),
+        sortTrigger: document.getElementById("sort-trigger-btn"),
+        sortPopover: document.getElementById("sort-popover"),
+        sortOptions: document.querySelectorAll(".sort-option"),
+        accToggles: document.querySelectorAll(".filter-acc-toggle"),
         modal: document.getElementById("motor-detail-modal"),
         modalClose: document.getElementById("modal-close-btn"),
         modalCancel: document.getElementById("modal-cancel-btn"),
@@ -30,10 +35,13 @@
         modalTitle: document.getElementById("modal-motor-title"),
         modalPlate: document.getElementById("modal-motor-plate"),
         modalDetailList: document.getElementById("modal-detail-list"),
+        modalDescription: document.getElementById("modal-description"),
         modalSpecs: document.getElementById("modal-specs"),
         modalBookedRanges: document.getElementById("modal-booked-ranges"),
         modalBookLink: document.getElementById("modal-book-link"),
     };
+
+    let activeSort = "popular";
 
     function showError(message) {
         if (!message) {
@@ -46,13 +54,11 @@
     }
 
     function buildBookingUrl(motorId) {
-        const params = new URLSearchParams();
-        params.set("motor_id", String(motorId));
-        if (el.startDate.value && el.endDate.value) {
-            params.set("start_date", el.startDate.value);
-            params.set("end_date", el.endDate.value);
-        }
-        return "/sewa?" + params.toString();
+        return "/sewa?motor_id=" + encodeURIComponent(String(motorId));
+    }
+
+    function buildDetailUrl(motorId) {
+        return "/katalog/" + encodeURIComponent(String(motorId));
     }
 
     function createSpecChip(text) {
@@ -62,37 +68,25 @@
         return span;
     }
 
-    function createStatusPill(motor, hasDateFilter) {
+    function createStatusPill(motor) {
         const span = document.createElement("span");
-        if (hasDateFilter) {
-            if (motor.status === "Perawatan") {
-                span.className = "pill pill-Perawatan";
-                span.textContent = "Perawatan";
-            } else if (motor.available_for_dates) {
-                span.className = "pill pill-Tersedia";
-                span.textContent = "Tersedia di Tanggal Ini";
-            } else {
-                span.className = "pill pill-Disewa";
-                span.textContent = "Terpesan di Tanggal Ini";
-            }
-            return span;
-        }
         span.className = "pill pill-" + motor.status;
         span.textContent = motor.status;
         return span;
     }
 
-    function renderMotors(data, hasDateFilter) {
+    function renderMotors(data) {
         el.grid.replaceChildren();
-        el.badge.textContent = data.available_count + " Unit Siap Disewa";
-        el.resultsCount.textContent =
-            "Menampilkan " + data.total + " unit motor (" + data.available_count + " tersedia)";
+        const q = el.search.value.trim();
+        el.heading.textContent = q ? 'Pencarian untuk "' + q + '"' : "Katalog & Pencarian Armada Motor";
+        el.bcLabel.textContent = q ? q : "Katalog Motor";
+        el.resultsCount.textContent = data.total + " unit ditemukan (" + data.available_count + " tersedia)";
 
         if (!data.items.length) {
-            const emptyBox = document.createElement("div");
-            emptyBox.className = "panel empty-state";
-            emptyBox.textContent = "Tidak ada motor yang cocok dengan kriteria pencarian Anda.";
-            el.grid.appendChild(emptyBox);
+            const empty = document.createElement("div");
+            empty.className = "panel empty-state";
+            empty.textContent = "Tidak ada motor yang sesuai dengan pencarian atau filter Anda.";
+            el.grid.appendChild(empty);
             return;
         }
 
@@ -101,6 +95,8 @@
             card.className = "motor-card";
 
             const body = document.createElement("div");
+            body.className = "motor-card-body";
+
             const top = document.createElement("div");
             top.className = "motor-card-top";
 
@@ -108,12 +104,32 @@
             catTag.className = "category-tag";
             catTag.textContent = motor.category_name;
 
-            const statusPill = createStatusPill(motor, hasDateFilter);
+            const statusPill = createStatusPill(motor);
             top.append(catTag, statusPill);
 
+            const coverLink = document.createElement("a");
+            coverLink.href = buildDetailUrl(motor.id);
+            coverLink.className = "motor-cover-link";
+            if (motor.cover_image) {
+                const img = document.createElement("img");
+                img.src = motor.cover_image;
+                img.alt = (motor.brand && motor.brand !== "-" ? motor.brand + " " : "") + motor.model;
+                img.className = "motor-cover-img";
+                coverLink.appendChild(img);
+            } else {
+                const emptyCover = document.createElement("div");
+                emptyCover.className = "motor-cover-empty";
+                emptyCover.textContent = "Belum ada foto";
+                coverLink.appendChild(emptyCover);
+            }
+
+            const titleLink = document.createElement("a");
+            titleLink.href = buildDetailUrl(motor.id);
+            titleLink.className = "motor-title-link";
             const title = document.createElement("h3");
             title.className = "motor-title";
-            title.textContent = motor.brand + " " + motor.model;
+            title.textContent = (motor.brand && motor.brand !== "-" ? motor.brand + " " : "") + motor.model;
+            titleLink.appendChild(title);
 
             const plate = document.createElement("div");
             plate.className = "motor-plate";
@@ -127,10 +143,26 @@
             );
 
             const specs = document.createElement("p");
-            specs.className = "motor-specs";
-            specs.textContent = motor.specs_summary;
+            specs.className = "motor-specs motor-specs-card";
+            const rawText = (motor.description && motor.description.trim())
+                ? motor.description.trim()
+                : (motor.specs_summary || "");
+            const words = rawText ? rawText.split(/\s+/).filter(Boolean) : [];
+            const WORD_LIMIT = 11;
 
-            body.append(top, title, plate, chips, specs);
+            if (words.length > WORD_LIMIT) {
+                specs.append(document.createTextNode(words.slice(0, WORD_LIMIT).join(" ") + "... "));
+                const moreBtn = document.createElement("button");
+                moreBtn.type = "button";
+                moreBtn.className = "read-more-btn";
+                moreBtn.textContent = "Baca selengkapnya";
+                moreBtn.addEventListener("click", () => openMotorDetail(motor.id));
+                specs.appendChild(moreBtn);
+            } else {
+                specs.textContent = rawText || "-";
+            }
+
+            body.append(coverLink, top, titleLink, plate, chips, specs);
 
             const bottom = document.createElement("div");
             bottom.className = "motor-card-bottom";
@@ -148,11 +180,10 @@
             const actions = document.createElement("div");
             actions.className = "card-actions";
 
-            const detailBtn = document.createElement("button");
-            detailBtn.type = "button";
-            detailBtn.className = "btn-secondary";
-            detailBtn.textContent = "Detail & Jadwal";
-            detailBtn.addEventListener("click", () => openMotorDetail(motor.id));
+            const detailLink = document.createElement("a");
+            detailLink.href = buildDetailUrl(motor.id);
+            detailLink.className = "btn-secondary";
+            detailLink.textContent = "Detail & Jadwal";
 
             if (motor.status === "Perawatan") {
                 const disabledBtn = document.createElement("button");
@@ -160,13 +191,13 @@
                 disabledBtn.className = "btn-primary";
                 disabledBtn.disabled = true;
                 disabledBtn.textContent = "Dalam Perawatan";
-                actions.append(detailBtn, disabledBtn);
+                actions.append(detailLink, disabledBtn);
             } else {
                 const bookLink = document.createElement("a");
                 bookLink.className = "btn-primary";
                 bookLink.href = buildBookingUrl(motor.id);
                 bookLink.textContent = "Sewa Motor Ini";
-                actions.append(detailBtn, bookLink);
+                actions.append(detailLink, bookLink);
             }
 
             bottom.append(priceRow, actions);
@@ -180,9 +211,7 @@
             const res = await fetch("/api/v1/motors/filters", {
                 headers: { Accept: "application/json" },
             });
-            if (!res.ok) {
-                return;
-            }
+            if (!res.ok) return;
             const data = await res.json();
             data.categories.forEach((cat) => {
                 const opt = document.createElement("option");
@@ -191,36 +220,20 @@
                 el.category.appendChild(opt);
             });
         } catch (_err) {
-            // Keep default option if filter metadata fails
+            // ignore
         }
     }
 
     async function loadMotors() {
         showError("");
-        const startVal = el.startDate.value;
-        const endVal = el.endDate.value;
-
-        if ((startVal && !endVal) || (!startVal && endVal)) {
-            showError("Lengkapi tanggal mulai dan tanggal selesai untuk mengecek ketersediaan jadwal.");
-            return;
-        }
-        if (startVal && endVal && endVal <= startVal) {
-            showError("Tanggal selesai harus setelah tanggal mulai.");
-            return;
-        }
-
         const params = new URLSearchParams();
         if (el.search.value.trim()) params.set("search", el.search.value.trim());
         if (el.category.value) params.set("category_id", el.category.value);
         if (el.transmission.value) params.set("transmission", el.transmission.value);
         if (el.maxRate.value) params.set("max_rate", el.maxRate.value);
         if (el.status.value) params.set("status", el.status.value);
-        if (startVal && endVal) {
-            params.set("start_date", startVal);
-            params.set("end_date", endVal);
-        }
         if (el.onlyAvailable.checked) params.set("only_available", "true");
-        if (el.sort.value) params.set("sort", el.sort.value);
+        if (activeSort) params.set("sort", activeSort);
 
         const url = "/api/v1/motors" + (params.toString() ? "?" + params.toString() : "");
         try {
@@ -229,7 +242,7 @@
             if (!res.ok) {
                 throw new Error((body.error && body.error.message) || "Gagal memuat katalog.");
             }
-            renderMotors(body, Boolean(startVal && endVal));
+            renderMotors(body);
         } catch (err) {
             showError(err.message);
         }
@@ -246,18 +259,21 @@
             }
 
             el.modalCategory.textContent = motor.category_name;
-            el.modalTitle.textContent = motor.brand + " " + motor.model;
+            el.modalTitle.textContent = (motor.brand && motor.brand !== "-" ? motor.brand + " " : "") + motor.model;
             el.modalPlate.textContent = "Plat " + motor.plate_number + " • " + motor.category_description;
-            el.modalSpecs.textContent = motor.specs_summary;
+            el.modalDescription.textContent = (motor.description && motor.description.trim())
+                ? motor.description
+                : (motor.specs_summary || "-");
+            el.modalSpecs.textContent = motor.specs_summary || "-";
 
             el.modalDetailList.replaceChildren();
             const details = [
-                ["Tarif Sewa", idrFormatter.format(motor.daily_rate) + " / hari"],
                 ["Status Unit", motor.status],
                 ["Kapasitas Mesin", motor.cc + " cc"],
                 ["Transmisi", motor.transmission],
                 ["Tahun Rilis", String(motor.year)],
                 ["Kategori", motor.category_name],
+                ["Plat Nomor", motor.plate_number],
             ];
             details.forEach(([label, val]) => {
                 const wrapper = document.createElement("div");
@@ -306,7 +322,52 @@
         el.modal.classList.add("hidden");
     }
 
-    el.form.addEventListener("submit", (e) => {
+    // Sidebar hide/show toggle
+    el.toggleSidebarBtn.addEventListener("click", () => {
+        const hidden = el.shell.classList.toggle("filters-hidden");
+        el.toggleSidebarBtn.textContent = hidden ? "Tampilkan Filter" : "Sembunyikan Filter";
+    });
+
+    // Accordion filter groups
+    el.accToggles.forEach((btn) => {
+        btn.addEventListener("click", () => {
+            const target = document.getElementById(btn.dataset.target);
+            if (!target) return;
+            const collapsed = target.classList.toggle("collapsed");
+            btn.setAttribute("aria-expanded", collapsed ? "false" : "true");
+            const arrow = btn.querySelector(".acc-arrow");
+            if (arrow) arrow.textContent = collapsed ? "\u25BE" : "\u25B4";
+        });
+    });
+
+    // "Atur" sort popover
+    el.sortTrigger.addEventListener("click", (e) => {
+        e.stopPropagation();
+        const isHidden = el.sortPopover.classList.toggle("hidden");
+        el.sortTrigger.setAttribute("aria-expanded", isHidden ? "false" : "true");
+    });
+
+    el.sortOptions.forEach((opt) => {
+        opt.addEventListener("click", () => {
+            el.sortOptions.forEach((o) => o.classList.remove("active"));
+            opt.classList.add("active");
+            activeSort = opt.dataset.sort || "popular";
+            el.sortPopover.classList.add("hidden");
+            el.sortTrigger.setAttribute("aria-expanded", "false");
+            loadMotors();
+        });
+    });
+
+    document.addEventListener("click", (e) => {
+        if (!el.sortPopover.classList.contains("hidden") &&
+            !el.sortPopover.contains(e.target) &&
+            !el.sortTrigger.contains(e.target)) {
+            el.sortPopover.classList.add("hidden");
+            el.sortTrigger.setAttribute("aria-expanded", "false");
+        }
+    });
+
+    el.searchForm.addEventListener("submit", (e) => {
         e.preventDefault();
         loadMotors();
     });
@@ -317,20 +378,19 @@
         searchTimer = setTimeout(loadMotors, 250);
     });
 
-    [el.category, el.transmission, el.maxRate, el.status, el.sort, el.onlyAvailable].forEach((ctrl) => {
+    [el.category, el.transmission, el.maxRate, el.status, el.onlyAvailable].forEach((ctrl) => {
         ctrl.addEventListener("change", loadMotors);
     });
 
-    [el.startDate, el.endDate].forEach((ctrl) => {
-        ctrl.addEventListener("change", () => {
-            if ((el.startDate.value && el.endDate.value) || (!el.startDate.value && !el.endDate.value)) {
-                loadMotors();
-            }
-        });
-    });
-
     el.resetBtn.addEventListener("click", () => {
-        el.form.reset();
+        el.search.value = "";
+        el.category.value = "";
+        el.transmission.value = "";
+        el.maxRate.value = "";
+        el.status.value = "";
+        el.onlyAvailable.checked = false;
+        activeSort = "popular";
+        el.sortOptions.forEach((o) => o.classList.toggle("active", o.dataset.sort === "popular"));
         loadMotors();
     });
 
@@ -340,5 +400,12 @@
         if (e.target === el.modal) closeModal();
     });
 
-    loadFilterOptions().then(loadMotors);
+    loadFilterOptions().then(() => {
+        const qs = new URLSearchParams(window.location.search);
+        const catQ = qs.get("category_id");
+        if (catQ) {
+            el.category.value = catQ;
+        }
+        loadMotors();
+    });
 })();

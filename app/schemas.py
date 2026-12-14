@@ -224,11 +224,14 @@ class MotorCatalogItem(BaseModel):
     daily_rate: int
     status: MotorStatus
     specs_summary: str
+    description: str = ""
+    cover_image: Optional[str] = None
     available_for_dates: bool = True
 
 
 class MotorDetailResponse(MotorCatalogItem):
     category_description: str
+    images: list[str] = Field(default_factory=list)
     booked_ranges: list[MotorBookedRange] = Field(default_factory=list)
 
 

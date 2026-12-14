@@ -4,7 +4,7 @@
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>Katalog &amp; Pencarian Motor — {{ app_name }}</title>
-    <link rel="stylesheet" href="/static/css/customer.css?v=20261213-1">
+    <link rel="stylesheet" href="/static/css/customer.css?v=20261214-3">
 </head>
 <body>
     <header class="topbar-nav">
@@ -34,111 +34,121 @@
     </header>
 
     <main class="page-container">
-        <section class="hero-banner">
-            <div>
-                <h1>Katalog &amp; Pencarian Armada Motor</h1>
-                <p>Temukan motor matic, maxi scooter, klasik, hingga trail untuk menjelajahi Bali. Filter berdasarkan kategori, transmisi, tarif harian, atau cek ketersediaan sesuai tanggal sewa Anda.</p>
-            </div>
-            <span class="hero-badge" id="catalog-availability-badge">Memuat armada...</span>
-        </section>
+        <div class="catalog-top-search-wrap">
+            <form id="catalog-search-form" class="zalora-search-bar">
+                <input type="search" id="filter-search" maxlength="60" placeholder="Cari merek, model motor, kategori, atau plat nomor (contoh: Vario, Harley, NMAX)...">
+                <button type="submit" class="zalora-search-btn" aria-label="Cari motor">Cari</button>
+            </form>
+        </div>
 
-        <section class="panel" aria-label="Filter dan Pencarian Motor">
-            <div class="panel-header">
-                <div>
-                    <h2>Cari &amp; Filter Unit</h2>
-                    <p class="panel-sub">Data terhubung langsung dengan basis data armada lokal.</p>
+        <nav class="breadcrumb" aria-label="Breadcrumb">
+            <a href="/katalog">BaliRide</a>
+            <span class="bc-sep">&rsaquo;</span>
+            <span class="bc-current" id="catalog-bc-label">Katalog Motor</span>
+        </nav>
+
+        <div id="catalog-alert" class="alert alert-error hidden" role="alert" style="margin-bottom: 1rem;"></div>
+
+        <div class="catalog-shell" id="catalog-shell">
+            <aside class="filter-sidebar" id="filter-sidebar" aria-label="Filter Katalog Motor">
+                <div class="filter-sidebar-head">
+                    <strong>Filter Unit</strong>
+                    <button type="button" id="reset-filters-btn" class="filter-reset-link">Reset</button>
                 </div>
-            </div>
 
-            <form id="catalog-filter-form">
-                <div class="filter-grid">
-                    <div class="field-group">
-                        <label for="filter-search">Kata Kunci (Merek / Model / Spek)</label>
-                        <input type="search" id="filter-search" maxlength="60" placeholder="Contoh: Vario, NMAX, Vespa, ABS...">
-                    </div>
-
-                    <div class="field-group">
-                        <label for="filter-category">Kategori Motor</label>
-                        <select id="filter-category">
+                <div class="filter-accordion">
+                    <button type="button" class="filter-acc-toggle" data-target="acc-category" aria-expanded="true">
+                        <span>Kategori</span>
+                        <span class="acc-arrow">&#9652;</span>
+                    </button>
+                    <div id="acc-category" class="filter-acc-body">
+                        <select id="filter-category" class="filter-select">
                             <option value="">Semua Kategori</option>
                         </select>
                     </div>
+                </div>
 
-                    <div class="field-group">
-                        <label for="filter-transmission">Transmisi</label>
-                        <select id="filter-transmission">
+                <div class="filter-accordion">
+                    <button type="button" class="filter-acc-toggle" data-target="acc-transmission" aria-expanded="true">
+                        <span>Transmisi</span>
+                        <span class="acc-arrow">&#9652;</span>
+                    </button>
+                    <div id="acc-transmission" class="filter-acc-body">
+                        <select id="filter-transmission" class="filter-select">
                             <option value="">Semua Transmisi</option>
                             <option value="Automatic">Automatic (Matic)</option>
                             <option value="Manual">Manual</option>
                         </select>
                     </div>
+                </div>
 
-                    <div class="field-group">
-                        <label for="filter-max-rate">Tarif Maksimal / Hari</label>
-                        <select id="filter-max-rate">
+                <div class="filter-accordion">
+                    <button type="button" class="filter-acc-toggle" data-target="acc-rate" aria-expanded="true">
+                        <span>Tarif Maksimal / Hari</span>
+                        <span class="acc-arrow">&#9652;</span>
+                    </button>
+                    <div id="acc-rate" class="filter-acc-body">
+                        <select id="filter-max-rate" class="filter-select">
                             <option value="">Semua Tarif</option>
                             <option value="100000">Maks. Rp 100.000 / hari</option>
                             <option value="150000">Maks. Rp 150.000 / hari</option>
                             <option value="200000">Maks. Rp 200.000 / hari</option>
-                            <option value="250000">Maks. Rp 250.000 / hari</option>
+                            <option value="300000">Maks. Rp 300.000 / hari</option>
+                            <option value="1000000">Maks. Rp 1.000.000 / hari</option>
                         </select>
                     </div>
+                </div>
 
-                    <div class="field-group">
-                        <label for="filter-start-date">Cek Tanggal Mulai</label>
-                        <input type="date" id="filter-start-date">
-                    </div>
-
-                    <div class="field-group">
-                        <label for="filter-end-date">Cek Tanggal Selesai</label>
-                        <input type="date" id="filter-end-date">
-                    </div>
-
-                    <div class="field-group">
-                        <label for="filter-status">Status Unit</label>
-                        <select id="filter-status">
+                <div class="filter-accordion">
+                    <button type="button" class="filter-acc-toggle" data-target="acc-status" aria-expanded="true">
+                        <span>Status Ketersediaan</span>
+                        <span class="acc-arrow">&#9652;</span>
+                    </button>
+                    <div id="acc-status" class="filter-acc-body">
+                        <select id="filter-status" class="filter-select" style="margin-bottom: 0.6rem;">
                             <option value="">Semua Status</option>
                             <option value="Tersedia">Tersedia</option>
                             <option value="Disewa">Disewa</option>
                             <option value="Perawatan">Perawatan</option>
                         </select>
+                        <label class="checkbox-label">
+                            <input type="checkbox" id="filter-only-available">
+                            <span>Hanya yang tersedia</span>
+                        </label>
+                    </div>
+                </div>
+            </aside>
+
+            <section class="catalog-main">
+                <div class="catalog-toolbar">
+                    <div class="catalog-toolbar-left">
+                        <button type="button" id="toggle-sidebar-btn" class="btn-secondary btn-filter-toggle">Sembunyikan Filter</button>
+                        <div>
+                            <h1 class="catalog-heading" id="catalog-heading">Katalog &amp; Pencarian Armada Motor</h1>
+                            <span class="results-count" id="results-count">Memuat daftar motor...</span>
+                        </div>
                     </div>
 
-                    <div class="field-group">
-                        <label for="filter-sort">Urutkan</label>
-                        <select id="filter-sort">
-                            <option value="popular">Paling Siap &amp; Terjangkau</option>
-                            <option value="price_asc">Harga Termurah</option>
-                            <option value="price_desc">Harga Termahal</option>
-                            <option value="cc_desc">Kapasitas CC Terbesar</option>
-                            <option value="year_desc">Tahun Terbaru</option>
-                        </select>
+                    <div class="sort-dropdown-wrap">
+                        <button type="button" id="sort-trigger-btn" class="btn-atur" aria-haspopup="listbox" aria-expanded="false">
+                            <span>Atur</span>
+                            <span aria-hidden="true">&#8645;</span>
+                        </button>
+                        <ul id="sort-popover" class="sort-popover hidden" role="listbox" aria-label="Urutkan Motor">
+                            <li><button type="button" class="sort-option active" data-sort="popular">Unggulan &amp; Siap Sewa</button></li>
+                            <li><button type="button" class="sort-option" data-sort="price_asc">Harga: Termurah ke Termahal</button></li>
+                            <li><button type="button" class="sort-option" data-sort="price_desc">Harga: Termahal ke Termurah</button></li>
+                            <li><button type="button" class="sort-option" data-sort="cc_desc">Kapasitas CC Terbesar</button></li>
+                            <li><button type="button" class="sort-option" data-sort="year_desc">Tahun Terbaru</button></li>
+                        </ul>
                     </div>
                 </div>
 
-                <div class="filter-actions">
-                    <label class="checkbox-label">
-                        <input type="checkbox" id="filter-only-available">
-                        <span>Hanya tampilkan motor yang tersedia</span>
-                    </label>
-                    <div class="btn-row">
-                        <button type="button" id="reset-filters-btn" class="btn-secondary">Reset Filter</button>
-                        <button type="submit" class="btn-primary">Terapkan Pencarian</button>
-                    </div>
-                </div>
-            </form>
-        </section>
-
-        <div id="catalog-alert" class="alert alert-error hidden" role="alert"></div>
-
-        <section class="results-bar">
-            <div class="results-count" id="results-count">Memuat daftar motor...</div>
-            <a href="/pemesanan" class="btn-secondary">Lanjut ke Halaman Pemesanan &rarr;</a>
-        </section>
-
-        <section id="motor-grid" class="motor-grid" aria-live="polite">
-            <div class="panel empty-state">Memuat katalog motor...</div>
-        </section>
+                <section id="motor-grid" class="motor-grid" aria-live="polite">
+                    <div class="panel empty-state">Memuat katalog motor...</div>
+                </section>
+            </section>
+        </div>
     </main>
 
     <div id="motor-detail-modal" class="modal-backdrop hidden" role="dialog" aria-modal="true" aria-labelledby="modal-motor-title">
@@ -155,6 +165,11 @@
             <dl class="detail-dl" id="modal-detail-list"></dl>
 
             <div>
+                <h3 style="font-size: 0.92rem; margin-bottom: 0.25rem;">Deskripsi Motor</h3>
+                <p id="modal-description" class="motor-specs" style="white-space: pre-wrap;">-</p>
+            </div>
+
+            <div>
                 <h3 style="font-size: 0.92rem; margin-bottom: 0.25rem;">Spesifikasi &amp; Kelengkapan</h3>
                 <p id="modal-specs" class="motor-specs">-</p>
             </div>
@@ -166,12 +181,12 @@
 
             <div class="btn-row" style="justify-content: flex-end;">
                 <button type="button" id="modal-cancel-btn" class="btn-secondary">Tutup</button>
-                <a href="/pemesanan" id="modal-book-link" class="btn-primary">Sewa Motor Ini</a>
+                <a href="/sewa" id="modal-book-link" class="btn-primary">Sewa Motor Ini</a>
             </div>
         </div>
     </div>
 
-    <script src="/static/js/session_actions.js?v=20261212-2"></script>
-    <script src="/static/js/katalog_motor.js?v=20261213-1"></script>
+    <script src="/static/js/session_actions.js?v=20261214-3"></script>
+    <script src="/static/js/katalog_motor.js?v=20261214-3"></script>
 </body>
 </html>
