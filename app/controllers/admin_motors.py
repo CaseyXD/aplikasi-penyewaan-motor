@@ -376,7 +376,7 @@ async def create_admin_motor(
         description=description,
     )
     clean_trans = transmission if transmission in VALID_TRANSMISSIONS else "Automatic"
-    clean_year = year if (year is not None and 2015 <= year <= 2030) else 2025
+    clean_year = year if (year is not None and year > 0) else 2025
     clean_cc = cc if (cc is not None and cc >= 50) else 110
     clean_brand = brand.strip() or "-"
     clean_specs = specs_summary.strip()
@@ -489,7 +489,7 @@ async def update_admin_motor(
     validated_images = await _read_validated_images(images, max_allowed=remaining_slots)
 
     clean_trans = transmission if transmission in VALID_TRANSMISSIONS else existing["transmission"]
-    clean_year = year if (year is not None and 2015 <= year <= 2030) else existing["year"]
+    clean_year = year if (year is not None and year > 0) else existing["year"]
     clean_cc = cc if (cc is not None and cc >= 50) else existing["cc"]
     clean_brand = brand.strip() or existing["brand"]
     clean_plate = plate_number.strip().upper() or existing["plate_number"]

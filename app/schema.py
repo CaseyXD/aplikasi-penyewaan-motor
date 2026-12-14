@@ -38,7 +38,7 @@ CREATE TABLE IF NOT EXISTS motors (
     plate_number TEXT NOT NULL UNIQUE,
     brand TEXT NOT NULL,
     model TEXT NOT NULL,
-    year INTEGER NOT NULL CHECK (year >= 2015 AND year <= 2030),
+    year INTEGER NOT NULL CHECK (year > 0),
     cc INTEGER NOT NULL CHECK (cc >= 50),
     transmission TEXT NOT NULL CHECK (transmission IN ('Automatic', 'Manual')),
     daily_rate INTEGER NOT NULL CHECK (daily_rate > 0),
@@ -170,6 +170,9 @@ def init_db(db_path: Path = DB_PATH) -> None:
             conn.execute("ALTER TABLE motor_images ADD COLUMN content_type TEXT NOT NULL DEFAULT 'image/jpeg'")
         if "image_data" not in img_cols:
             conn.execute("ALTER TABLE motor_images ADD COLUMN image_data BLOB NULL")
+
+        _migrate_motors_year_constraint(conn)
+        _seed_extended_fleet(conn)
 
         buyer_exists = conn.execute(
             "SELECT 1 FROM users WHERE LOWER(email) = LOWER(?)",
@@ -316,3 +319,133 @@ def _seed_initial_notifications_if_empty(conn) -> None:
                 f"Pembeli {row['full_name']} memesan {row['brand']} {row['model']} ({row['start_date']} s/d {row['end_date']}).",
             ),
         )
+
+
+def _migrate_motors_year_constraint(conn) -> None:
+    """Remove legacy 2015..2030 CHECK constraint on motors.year if present."""
+    ddl_row = conn.execute(
+        "SELECT sql FROM sqlite_master WHERE type = 'table' AND name = 'motors'"
+    ).fetchone()
+    if ddl_row is None or not ddl_row["sql"] or "year >= 2015" not in ddl_row["sql"]:
+        return
+
+    conn.execute("PRAGMA foreign_keys = OFF;")
+    conn.execute(
+        """
+        CREATE TABLE motors_new (
+            id INTEGER PRIMARY KEY AUTOINCREMENT,
+            category_id INTEGER NOT NULL,
+            plate_number TEXT NOT NULL UNIQUE,
+            brand TEXT NOT NULL,
+            model TEXT NOT NULL,
+            year INTEGER NOT NULL CHECK (year > 0),
+            cc INTEGER NOT NULL CHECK (cc >= 50),
+            transmission TEXT NOT NULL CHECK (transmission IN ('Automatic', 'Manual')),
+            daily_rate INTEGER NOT NULL CHECK (daily_rate > 0),
+            status TEXT NOT NULL DEFAULT 'Tersedia' CHECK (status IN ('Tersedia', 'Disewa', 'Perawatan')),
+            specs_summary TEXT NOT NULL DEFAULT '',
+            description TEXT NOT NULL DEFAULT '',
+            created_at TEXT NOT NULL DEFAULT (datetime('now')),
+            updated_at TEXT NOT NULL DEFAULT (datetime('now')),
+            FOREIGN KEY (category_id) REFERENCES motor_categories(id) ON UPDATE CASCADE ON DELETE RESTRICT
+        )
+        """
+    )
+    conn.execute(
+        """
+        INSERT INTO motors_new (
+            id, category_id, plate_number, brand, model, year, cc,
+            transmission, daily_rate, status, specs_summary, description,
+            created_at, updated_at
+        )
+        SELECT
+            id, category_id, plate_number, brand, model, year, cc,
+            transmission, daily_rate, status, specs_summary, description,
+            created_at, updated_at
+        FROM motors
+        """
+    )
+    conn.execute("DROP TABLE motors")
+    conn.execute("ALTER TABLE motors_new RENAME TO motors")
+    conn.execute("CREATE INDEX IF NOT EXISTS idx_motors_status ON motors(status)")
+    conn.execute("CREATE INDEX IF NOT EXISTS idx_motors_category ON motors(category_id)")
+    conn.execute("PRAGMA foreign_keys = ON;")
+
+
+def _seed_extended_fleet(conn) -> None:
+    """Idempotently seed the 3 extra categories and 20 Bali rental fleet units (IDs 9..28)."""
+    extra_categories = [
+        ("Skutik Harian", "Motor matic ringan dan irit untuk mobilitas perkotaan & pantai."),
+        ("Maxi Scooter", "Skutik bongsor nyaman untuk perjalanan jarak jauh keliling Bali."),
+        ("Classic & Lifestyle", "Motor bergaya retro modern untuk wisata santai."),
+        ("Trail & Adventure", "Motor dual-purpose untuk medan Ubud, Kintamani, dan perbukitan."),
+        ("Cruiser & Custom", "Motor cruiser bertenaga besar untuk touring jarak jauh."),
+        ("Sport & Naked", "Motor sport dan naked bike responsif untuk pengendara berpengalaman."),
+        ("Bebek / Cub", "Motor bebek tangguh dan hemat bahan bakar."),
+    ]
+    conn.executemany(
+        "INSERT OR IGNORE INTO motor_categories (name, description) VALUES (?, ?)",
+        extra_categories,
+    )
+
+    cat_map = {
+        row["name"]: int(row["id"])
+        for row in conn.execute("SELECT id, name FROM motor_categories").fetchall()
+    }
+
+    fleet_rows = [
+        (9, "Honda", "Stylo 160 ABS", "Automatic", 160, "Classic & Lifestyle", 135000, "DK 4821 QR", "160 cc • Otomatis (CVT)"),
+        (10, "Yamaha", "Fazzio Hybrid-Connected", "Automatic", 125, "Classic & Lifestyle", 95000, "DK 6390 ST", "125 cc • Otomatis (CVT)"),
+        (11, "Yamaha", "Grand Filano Hybrid", "Automatic", 125, "Classic & Lifestyle", 110000, "DK 2714 UV", "125 cc • Otomatis (CVT)"),
+        (12, "Yamaha", "NMAX Turbo", "Automatic", 155, "Maxi Scooter", 165000, "DK 5109 WX", "155 cc • Otomatis (CVT)"),
+        (13, "Honda", "Vario 125 CBS-ISS", "Automatic", 125, "Skutik Harian", 95000, "DK 3942 YZ", "125 cc • Otomatis (CVT)"),
+        (14, "Honda", "ADV 160 ABS", "Automatic", 160, "Maxi Scooter", 165000, "DK 7285 AA", "160 cc • Otomatis (CVT)"),
+        (15, "Honda", "PCX 160 ABS", "Automatic", 160, "Maxi Scooter", 145000, "DK 8412 BB", "160 cc • Otomatis (CVT)"),
+        (16, "Yamaha", "Lexi LX 155", "Automatic", 155, "Maxi Scooter", 125000, "DK 2956 CC", "155 cc • Otomatis (CVT)"),
+        (17, "Honda", "Genio CBS-ISS", "Automatic", 110, "Skutik Harian", 75000, "DK 6043 DD", "110 cc • Otomatis (CVT)"),
+        (18, "Yamaha", "Gear 125", "Automatic", 125, "Skutik Harian", 80000, "DK 9137 EE", "125 cc • Otomatis (CVT)"),
+        (19, "Harley-Davidson", "Sportster 1200", "Manual", 1200, "Cruiser & Custom", 2250000, "DK 3578 FF", "1200 cc • Manual (5-Speed)"),
+        (20, "Suzuki", "Burgman Street 125EX", "Automatic", 125, "Skutik Harian", 115000, "DK 4620 GG", "125 cc • Otomatis (CVT)"),
+        (21, "Triumph", "Bonneville T100", "Manual", 900, "Classic & Lifestyle", 2100000, "DK 7891 HH", "900 cc • Manual (5-Speed)"),
+        (22, "Honda", "CB150R StreetFire", "Manual", 150, "Sport & Naked", 165000, "DK 5234 JJ", "150 cc • Manual (6-Speed)"),
+        (23, "Honda", "CB150X", "Manual", 150, "Trail & Adventure", 190000, "DK 6719 KK", "150 cc • Manual (6-Speed)"),
+        (24, "Yamaha", "XSR 155", "Manual", 155, "Sport & Naked", 175000, "DK 8304 LL", "155 cc • Manual (6-Speed)"),
+        (25, "Kawasaki", "W175 SE", "Manual", 177, "Classic & Lifestyle", 160000, "DK 2168 MM", "177 cc • Manual (5-Speed)"),
+        (26, "Benelli", "Patagonian Eagle 250", "Manual", 250, "Cruiser & Custom", 275000, "DK 4950 NN", "250 cc • Manual (5-Speed)"),
+        (27, "Royal Enfield", "Classic 350", "Manual", 350, "Cruiser & Custom", 600000, "DK 3182 PP", "350 cc • Manual (5-Speed)"),
+        (28, "Honda", "Supra GTR 150", "Manual", 150, "Bebek / Cub", 90000, "DK 7406 QQ", "150 cc • Manual (6-Speed)"),
+    ]
+
+    for motor_id, brand, model, transmission, cc, cat_name, daily_rate, plate, specs in fleet_rows:
+        exists = conn.execute(
+            "SELECT 1 FROM motors WHERE plate_number = ?",
+            (plate,),
+        ).fetchone()
+        if exists is not None:
+            continue
+        cat_id = cat_map.get(cat_name)
+        if cat_id is None:
+            continue
+        id_taken = conn.execute("SELECT 1 FROM motors WHERE id = ?", (motor_id,)).fetchone()
+        if id_taken is None:
+            conn.execute(
+                """
+                INSERT INTO motors (
+                    id, category_id, plate_number, brand, model, year, cc,
+                    transmission, daily_rate, status, specs_summary, description
+                )
+                VALUES (?, ?, ?, ?, ?, 2024, ?, ?, ?, 'Tersedia', ?, '')
+                """,
+                (motor_id, cat_id, plate, brand, model, cc, transmission, daily_rate, specs),
+            )
+        else:
+            conn.execute(
+                """
+                INSERT INTO motors (
+                    category_id, plate_number, brand, model, year, cc,
+                    transmission, daily_rate, status, specs_summary, description
+                )
+                VALUES (?, ?, ?, ?, 2024, ?, ?, ?, 'Tersedia', ?, '')
+                """,
+                (cat_id, plate, brand, model, cc, transmission, daily_rate, specs),
+            )
