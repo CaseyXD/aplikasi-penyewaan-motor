@@ -14,6 +14,15 @@ TransmissionType = Literal["Automatic", "Manual"]
 UserRole = Literal["admin", "customer"]
 NotificationEventType = Literal["PESANAN_BARU", "PEMBATALAN", "UBAH_JADWAL"]
 ChangeRequestStatus = Literal["Menunggu Konfirmasi", "Disetujui", "Ditolak"]
+PaymentMethodType = Literal[
+    "Transfer Bank - Virtual Account",
+    "QRIS",
+    "E-Wallet",
+    "Kartu Kredit/Debit",
+    "Bayar di Tempat (COD)",
+]
+PaymentStatusType = Literal["Menunggu Pembayaran", "Lunas"]
+DocumentValidationStatus = Literal["Valid", "Menunggu Validasi", "Ditolak"]
 
 _EMAIL_RE = re.compile(r"^[^@\s]+@[^@\s]+\.[^@\s]+$")
 _PHONE_RE = re.compile(r"^[0-9+\-\s()]{8,25}$")
@@ -261,6 +270,14 @@ class BookingCreateRequest(BaseModel):
     start_date: date
     end_date: date
     notes: str = Field(default="", max_length=300)
+    payment_method: PaymentMethodType = Field(default="Transfer Bank - Virtual Account")
+    payment_channel: str = Field(default="BCA Virtual Account", min_length=2, max_length=60)
+
+    @field_validator("payment_channel")
+    @classmethod
+    def clean_payment_channel(cls, value: str) -> str:
+        cleaned = value.strip()
+        return cleaned or "BCA Virtual Account"
 
     @field_validator("customer_name")
     @classmethod
@@ -323,10 +340,15 @@ class BookingItem(BaseModel):
     motor_name: str
     plate_number: str
     motor_status: Optional[MotorStatus] = None
+    motor_year: Optional[int] = None
+    motor_cc: Optional[int] = None
+    motor_transmission: Optional[TransmissionType] = None
+    motor_cover_image: Optional[str] = None
     category_name: str
     pickup_location_id: int
     pickup_location: str
     pickup_area: str
+    pickup_address: str = ""
     start_date: str
     end_date: str
     duration_days: int
@@ -334,6 +356,12 @@ class BookingItem(BaseModel):
     total_cost: int
     status: BookingStatus
     notes: str
+    payment_method: str = "Transfer Bank - Virtual Account"
+    payment_channel: str = "BCA Virtual Account"
+    payment_status: str = "Menunggu Pembayaran"
+    payment_reference: str = ""
+    paid_at: Optional[str] = None
+    document_status: str = "Valid"
     created_at: str
     can_auto_cancel: bool = False
     pending_change_request: Optional[BookingChangeRequestInfo] = None
@@ -355,6 +383,14 @@ class BookingUpdateRequest(BaseModel):
     start_date: date
     end_date: date
     notes: str = Field(default="", max_length=300)
+    payment_method: PaymentMethodType = Field(default="Transfer Bank - Virtual Account")
+    payment_channel: str = Field(default="BCA Virtual Account", min_length=2, max_length=60)
+
+    @field_validator("payment_channel")
+    @classmethod
+    def clean_payment_channel(cls, value: str) -> str:
+        cleaned = value.strip()
+        return cleaned or "BCA Virtual Account"
 
     @field_validator("notes")
     @classmethod
@@ -437,3 +473,8 @@ class AdminBookingActionResponse(BaseModel):
     booking_code: str
     booking_status: BookingStatus
     motor_status: MotorStatus
+
+
+class PaymentDebugResponse(BaseModel):
+    message: str
+    booking: BookingItem

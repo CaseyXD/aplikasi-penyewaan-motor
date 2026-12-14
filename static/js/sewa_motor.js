@@ -7,6 +7,34 @@
         maximumFractionDigits: 0,
     });
 
+    const PAYMENT_METHODS = [
+        {
+            method: "Transfer Bank - Virtual Account",
+            desc: "Verifikasi otomatis via Virtual Account bank nasional.",
+            channels: ["BCA Virtual Account", "Mandiri Virtual Account", "BRI Virtual Account", "BNI Virtual Account"],
+        },
+        {
+            method: "QRIS",
+            desc: "Scan 1 kode QR untuk semua mobile banking & e-wallet Indonesia.",
+            channels: ["QRIS All Payment"],
+        },
+        {
+            method: "E-Wallet",
+            desc: "Bayar instan menggunakan saldo dompet digital populer.",
+            channels: ["GoPay", "OVO", "DANA", "ShopeePay"],
+        },
+        {
+            method: "Kartu Kredit/Debit",
+            desc: "Pembayaran aman dengan Visa, Mastercard, atau JCB.",
+            channels: ["Visa / Mastercard / JCB"],
+        },
+        {
+            method: "Bayar di Tempat (COD)",
+            desc: "Bayar tunai atau mesin EDC saat serah terima di Hub BaliRide.",
+            channels: ["Tunai / EDC Hub BaliRide"],
+        },
+    ];
+
     const el = {
         form: document.getElementById("booking-form"),
         motorSelect: document.getElementById("motor-select"),
@@ -18,21 +46,27 @@
         customerEmail: document.getElementById("customer-email"),
         notes: document.getElementById("booking-notes"),
         submitBtn: document.getElementById("submit-booking-btn"),
-        goOrdersLink: document.getElementById("go-orders-link"),
         feedback: document.getElementById("booking-feedback"),
         conflictAlert: document.getElementById("date-conflict-alert"),
+        previewThumb: document.getElementById("preview-motor-thumb"),
         previewName: document.getElementById("preview-motor-name"),
         previewSpecs: document.getElementById("preview-motor-specs"),
         previewStatus: document.getElementById("preview-motor-status"),
         previewRanges: document.getElementById("preview-booked-ranges"),
-        calcRate: document.getElementById("calc-daily-rate"),
-        calcDuration: document.getElementById("calc-duration"),
+        calcSubtotal: document.getElementById("calc-subtotal-cost"),
+        calcRateDuration: document.getElementById("calc-rate-duration"),
         calcTotal: document.getElementById("calc-total-cost"),
+        paymentList: document.getElementById("payment-method-list"),
+        summaryBuyerLine: document.getElementById("summary-buyer-line"),
+        summaryPickupLine: document.getElementById("summary-pickup-line"),
     };
 
     const motorMap = new Map();
+    const pickupMap = new Map();
     let activeBookedRanges = [];
     let defaultMotorId = 0;
+    let selectedMethod = PAYMENT_METHODS[0].method;
+    let selectedChannel = PAYMENT_METHODS[0].channels[0];
 
     function setAlert(target, type, message) {
         target.classList.remove("hidden", "alert-error", "alert-success", "alert-info", "alert-warn");
@@ -43,6 +77,76 @@
         }
         target.classList.add("alert-" + type);
         target.textContent = message;
+    }
+
+    function updateHeaderSummary() {
+        const name = el.customerName.value.trim() || "-";
+        const phone = el.customerPhone.value.trim() || "-";
+        el.summaryBuyerLine.textContent = name + " | " + phone;
+        const loc = pickupMap.get(Number(el.pickupSelect.value));
+        if (loc) {
+            el.summaryPickupLine.textContent = "Pengambilan: " + loc.name + " (" + loc.area + ") — " + loc.address;
+        }
+    }
+
+    function renderPaymentMethods() {
+        el.paymentList.replaceChildren();
+
+        PAYMENT_METHODS.forEach((group) => {
+            const isSelected = selectedMethod === group.method;
+            const item = document.createElement("div");
+            item.className = "payment-method-item" + (isSelected ? " selected" : "");
+
+            const head = document.createElement("div");
+            head.className = "payment-method-head";
+
+            const radioRow = document.createElement("label");
+            radioRow.className = "payment-method-radio-row";
+            const radio = document.createElement("input");
+            radio.type = "radio";
+            radio.name = "payment_method";
+            radio.value = group.method;
+            radio.checked = isSelected;
+            const title = document.createElement("span");
+            title.textContent = group.method;
+            radioRow.append(radio, title);
+
+            head.appendChild(radioRow);
+
+            const desc = document.createElement("div");
+            desc.className = "payment-method-desc";
+            desc.textContent = group.desc;
+
+            item.append(head, desc);
+
+            if (isSelected) {
+                const pills = document.createElement("div");
+                pills.className = "payment-channel-pills";
+                group.channels.forEach((ch) => {
+                    const btn = document.createElement("button");
+                    btn.type = "button";
+                    btn.className = "payment-channel-pill" + (selectedChannel === ch ? " active" : "");
+                    btn.textContent = ch;
+                    btn.addEventListener("click", (ev) => {
+                        ev.stopPropagation();
+                        selectedChannel = ch;
+                        renderPaymentMethods();
+                    });
+                    pills.appendChild(btn);
+                });
+                item.appendChild(pills);
+            }
+
+            item.addEventListener("click", () => {
+                if (selectedMethod !== group.method) {
+                    selectedMethod = group.method;
+                    selectedChannel = group.channels[0];
+                    renderPaymentMethods();
+                }
+            });
+
+            el.paymentList.appendChild(item);
+        });
     }
 
     function initDatesFromQuery() {
@@ -91,10 +195,25 @@
             const diff = Math.round((e - s) / 86400000);
             if (diff > 0) days = diff;
         }
-        el.calcRate.textContent = idrFormatter.format(rate);
-        el.calcDuration.textContent = days + " hari";
-        el.calcTotal.textContent = idrFormatter.format(days * rate);
+        const total = days * rate;
+        el.calcSubtotal.textContent = idrFormatter.format(total);
+        el.calcRateDuration.textContent = idrFormatter.format(rate) + " × " + days + " hr";
+        el.calcTotal.textContent = idrFormatter.format(total);
         checkScheduleConflict();
+    }
+
+    function renderThumb(coverUrl, altText) {
+        el.previewThumb.replaceChildren();
+        if (coverUrl) {
+            const img = document.createElement("img");
+            img.src = coverUrl;
+            img.alt = altText;
+            el.previewThumb.appendChild(img);
+        } else {
+            const span = document.createElement("span");
+            span.textContent = "Foto Unit";
+            el.previewThumb.appendChild(span);
+        }
     }
 
     async function loadSelectedMotorDetail() {
@@ -103,6 +222,7 @@
         el.previewRanges.replaceChildren();
 
         if (!motorId || !motorMap.has(motorId)) {
+            renderThumb(null, "Motor");
             el.previewName.textContent = "-";
             el.previewSpecs.textContent = "-";
             el.previewStatus.textContent = "-";
@@ -111,9 +231,11 @@
         }
 
         const motor = motorMap.get(motorId);
-        el.previewName.textContent = motor.brand + " " + motor.model + " (" + motor.plate_number + ")";
+        const fullName = (motor.brand && motor.brand !== "-" ? motor.brand + " " : "") + motor.model;
+        renderThumb(motor.cover_image, fullName);
+        el.previewName.textContent = fullName + " (" + motor.plate_number + ")";
         el.previewSpecs.textContent = motor.cc + " cc • " + motor.transmission + " • " + motor.category_name;
-        el.previewStatus.textContent = motor.status;
+        el.previewStatus.textContent = "Status Armada: " + motor.status;
 
         try {
             const res = await fetch("/api/v1/motors/" + encodeURIComponent(String(motorId)), {
@@ -122,6 +244,9 @@
             if (res.ok) {
                 const detail = await res.json();
                 activeBookedRanges = detail.booked_ranges || [];
+                if (detail.cover_image) {
+                    renderThumb(detail.cover_image, fullName);
+                }
             }
         } catch (_err) {
             activeBookedRanges = [];
@@ -165,9 +290,8 @@
                 motorMap.set(m.id, m);
                 const opt = document.createElement("option");
                 opt.value = String(m.id);
-                opt.textContent =
-                    m.brand + " " + m.model + " — " + idrFormatter.format(m.daily_rate) +
-                    "/hr (" + m.status + ")";
+                const mName = (m.brand && m.brand !== "-" ? m.brand + " " : "") + m.model;
+                opt.textContent = mName + " — " + idrFormatter.format(m.daily_rate) + "/hr (" + m.status + ")";
                 if (m.status === "Perawatan") {
                     opt.disabled = true;
                 } else if (!defaultMotorId && m.status === "Tersedia") {
@@ -188,11 +312,13 @@
             const pData = await pickupRes.json();
             el.pickupSelect.replaceChildren();
             pData.forEach((loc) => {
+                pickupMap.set(loc.id, loc);
                 const opt = document.createElement("option");
                 opt.value = String(loc.id);
                 opt.textContent = loc.name + " (" + loc.area + ")";
                 el.pickupSelect.appendChild(opt);
             });
+            updateHeaderSummary();
         }
     }
 
@@ -216,6 +342,8 @@
             start_date: el.startDate.value,
             end_date: el.endDate.value,
             notes: el.notes.value.trim(),
+            payment_method: selectedMethod,
+            payment_channel: selectedChannel,
         };
 
         try {
@@ -232,31 +360,9 @@
                 throw new Error((body.error && body.error.message) || "Gagal membuat pemesanan.");
             }
 
-            setAlert(
-                el.feedback,
-                "success",
-                body.message + " Kode Booking Anda: " + body.booking.booking_code +
-                    " (Total: " + idrFormatter.format(body.booking.total_cost) + ")."
-            );
-            el.goOrdersLink.classList.remove("hidden");
-
-            if (defaultMotorId) {
-                el.motorSelect.value = String(defaultMotorId);
-            } else if (el.motorSelect.options.length > 0) {
-                el.motorSelect.selectedIndex = 0;
-            }
-            if (el.pickupSelect.options.length > 0) {
-                el.pickupSelect.selectedIndex = 0;
-            }
-            el.startDate.value = "";
-            el.endDate.value = "";
-            el.notes.value = "";
-            setAlert(el.conflictAlert, "warn", "");
-            await loadSelectedMotorDetail();
-            window.scrollTo({ top: 0, behavior: "smooth" });
+            window.location.href = "/sewa/pembayaran/" + encodeURIComponent(body.booking.booking_code);
         } catch (err) {
             setAlert(el.feedback, "error", err.message);
-        } finally {
             el.submitBtn.disabled = false;
         }
     });
@@ -264,7 +370,11 @@
     el.motorSelect.addEventListener("change", loadSelectedMotorDetail);
     el.startDate.addEventListener("change", updateCostEstimate);
     el.endDate.addEventListener("change", updateCostEstimate);
+    el.pickupSelect.addEventListener("change", updateHeaderSummary);
+    el.customerName.addEventListener("input", updateHeaderSummary);
+    el.customerPhone.addEventListener("input", updateHeaderSummary);
 
+    renderPaymentMethods();
     initDatesFromQuery();
     loadFormOptions();
 })();

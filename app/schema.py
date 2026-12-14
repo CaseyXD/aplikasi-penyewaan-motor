@@ -84,6 +84,14 @@ CREATE TABLE IF NOT EXISTS bookings (
     status TEXT NOT NULL DEFAULT 'Menunggu'
         CHECK (status IN ('Menunggu', 'Dikonfirmasi', 'Berjalan', 'Selesai', 'Dibatalkan')),
     notes TEXT NOT NULL DEFAULT '',
+    payment_method TEXT NOT NULL DEFAULT 'Transfer Bank - Virtual Account',
+    payment_channel TEXT NOT NULL DEFAULT 'BCA Virtual Account',
+    payment_status TEXT NOT NULL DEFAULT 'Menunggu Pembayaran'
+        CHECK (payment_status IN ('Menunggu Pembayaran', 'Lunas')),
+    payment_reference TEXT NOT NULL DEFAULT '',
+    paid_at TEXT NULL,
+    document_status TEXT NOT NULL DEFAULT 'Valid'
+        CHECK (document_status IN ('Valid', 'Menunggu Validasi', 'Ditolak')),
     created_at TEXT NOT NULL DEFAULT (datetime('now')),
     updated_at TEXT NOT NULL DEFAULT (datetime('now')),
     FOREIGN KEY (user_id) REFERENCES users(id) ON UPDATE CASCADE ON DELETE RESTRICT,
@@ -172,7 +180,7 @@ def init_db(db_path: Path = DB_PATH) -> None:
             conn.execute("ALTER TABLE motor_images ADD COLUMN image_data BLOB NULL")
 
         _migrate_motors_year_constraint(conn)
-        _seed_extended_fleet(conn)
+        _migrate_bookings_payment_columns(conn)
 
         buyer_exists = conn.execute(
             "SELECT 1 FROM users WHERE LOWER(email) = LOWER(?)",
@@ -194,6 +202,7 @@ def init_db(db_path: Path = DB_PATH) -> None:
 
         existing_users = conn.execute("SELECT COUNT(*) AS cnt FROM users").fetchone()["cnt"]
         if existing_users > 1:
+            _seed_extended_fleet(conn)
             _seed_initial_notifications_if_empty(conn)
             return
 
@@ -285,6 +294,7 @@ def init_db(db_path: Path = DB_PATH) -> None:
             """,
             (1, "INIT_DATABASE", "system", "0", "127.0.0.1", "Inisialisasi skema 3NF dan data placeholder awal."),
         )
+        _seed_extended_fleet(conn)
         _seed_initial_notifications_if_empty(conn)
 
 
@@ -370,6 +380,25 @@ def _migrate_motors_year_constraint(conn) -> None:
     conn.execute("CREATE INDEX IF NOT EXISTS idx_motors_status ON motors(status)")
     conn.execute("CREATE INDEX IF NOT EXISTS idx_motors_category ON motors(category_id)")
     conn.execute("PRAGMA foreign_keys = ON;")
+
+
+def _migrate_bookings_payment_columns(conn) -> None:
+    """Idempotently add payment and document validation columns to existing bookings tables."""
+    booking_cols = {
+        row["name"]
+        for row in conn.execute("PRAGMA table_info(bookings)").fetchall()
+    }
+    alter_stmts = [
+        ("payment_method", "ALTER TABLE bookings ADD COLUMN payment_method TEXT NOT NULL DEFAULT 'Transfer Bank - Virtual Account'"),
+        ("payment_channel", "ALTER TABLE bookings ADD COLUMN payment_channel TEXT NOT NULL DEFAULT 'BCA Virtual Account'"),
+        ("payment_status", "ALTER TABLE bookings ADD COLUMN payment_status TEXT NOT NULL DEFAULT 'Menunggu Pembayaran'"),
+        ("payment_reference", "ALTER TABLE bookings ADD COLUMN payment_reference TEXT NOT NULL DEFAULT ''"),
+        ("paid_at", "ALTER TABLE bookings ADD COLUMN paid_at TEXT NULL"),
+        ("document_status", "ALTER TABLE bookings ADD COLUMN document_status TEXT NOT NULL DEFAULT 'Valid'"),
+    ]
+    for col_name, stmt in alter_stmts:
+        if col_name not in booking_cols:
+            conn.execute(stmt)
 
 
 def _seed_extended_fleet(conn) -> None:

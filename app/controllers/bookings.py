@@ -26,6 +26,7 @@ from app.schemas import (
     BookingListResponse,
     BookingStatus,
     BookingUpdateRequest,
+    PaymentDebugResponse,
     PickupLocationItem,
 )
 
@@ -42,13 +43,24 @@ _BOOKING_SELECT = """
         u.email AS customer_email,
         u.phone AS customer_phone,
         b.motor_id,
-        (m.brand || ' ' || m.model) AS motor_name,
+        (CASE WHEN m.brand != '-' AND m.brand != '' THEN (m.brand || ' ') ELSE '' END || m.model) AS motor_name,
         m.plate_number,
         m.status AS motor_status,
+        m.year AS motor_year,
+        m.cc AS motor_cc,
+        m.transmission AS motor_transmission,
+        (
+            SELECT mi.image_url
+            FROM motor_images mi
+            WHERE mi.motor_id = m.id
+            ORDER BY mi.sort_order ASC, mi.id ASC
+            LIMIT 1
+        ) AS motor_cover_image,
         mc.name AS category_name,
         b.pickup_location_id,
         pl.name AS pickup_location,
         pl.area AS pickup_area,
+        pl.address AS pickup_address,
         b.start_date,
         b.end_date,
         b.duration_days,
@@ -56,6 +68,12 @@ _BOOKING_SELECT = """
         b.total_cost,
         b.status,
         b.notes,
+        b.payment_method,
+        b.payment_channel,
+        b.payment_status,
+        b.payment_reference,
+        b.paid_at,
+        b.document_status,
         b.created_at
     FROM bookings b
     INNER JOIN users u ON b.user_id = u.id
@@ -63,6 +81,30 @@ _BOOKING_SELECT = """
     INNER JOIN motor_categories mc ON m.category_id = mc.id
     INNER JOIN pickup_locations pl ON b.pickup_location_id = pl.id
 """
+
+
+def _generate_payment_reference(payment_method: str, payment_channel: str, booking_code: str, phone: str) -> str:
+    """Generate a deterministic Indonesian e-commerce style payment reference / VA number."""
+    digits = "".join(ch for ch in phone if ch.isdigit())[-8:].rjust(8, "0")
+    suffix = booking_code.split("-")[-1]
+    if payment_method == "Transfer Bank - Virtual Account":
+        ch = payment_channel.upper()
+        prefix = "8801"
+        if "MANDIRI" in ch:
+            prefix = "8950"
+        elif "BRI" in ch:
+            prefix = "8881"
+        elif "BNI" in ch:
+            prefix = "8808"
+        return f"{prefix}{digits}{suffix}"
+    if payment_method == "QRIS":
+        return f"QRIS-{booking_code}"
+    if payment_method == "E-Wallet":
+        tag = "".join(c for c in payment_channel.upper() if c.isalnum())[:8] or "EWALLET"
+        return f"{tag}-{digits}-{suffix}"
+    if payment_method == "Kartu Kredit/Debit":
+        return f"CARD-{booking_code}"
+    return f"HUB-COD-{booking_code}"
 
 
 def _generate_booking_code(conn) -> str:
@@ -139,7 +181,7 @@ async def checkout_booking_page(
     motor_id: Optional[int] = Query(default=None, ge=1),
     current_user: AuthUserResponse = Depends(require_buyer_page),
 ) -> HTMLResponse:
-    """Render the Checkout / New Booking form page (not shown in top navbar)."""
+    """Render Step 1 of the Rental Checkout flow (form & payment method selection)."""
     return templates.TemplateResponse(
         request=request,
         name="sewa_motor.html",
@@ -150,6 +192,46 @@ async def checkout_booking_page(
             "buyer_username": current_user.full_name,
             "buyer_email": current_user.email,
             "buyer_phone": current_user.phone,
+        },
+    )
+
+
+@router.get("/sewa/pembayaran/{booking_code}", response_class=HTMLResponse, include_in_schema=False)
+async def payment_step_page(
+    booking_code: str,
+    request: Request,
+    current_user: AuthUserResponse = Depends(require_buyer_page),
+) -> HTMLResponse:
+    """Render Step 2 of the Rental Checkout flow (payment instructions, document status, debug pay)."""
+    return templates.TemplateResponse(
+        request=request,
+        name="sewa_pembayaran.html",
+        context={
+            "app_name": APP_NAME,
+            "app_version": APP_VERSION,
+            "booking_code": booking_code.strip().upper(),
+            "buyer_username": current_user.full_name,
+            "buyer_email": current_user.email,
+        },
+    )
+
+
+@router.get("/sewa/selesai/{booking_code}", response_class=HTMLResponse, include_in_schema=False)
+async def booking_summary_page(
+    booking_code: str,
+    request: Request,
+    current_user: AuthUserResponse = Depends(require_buyer_page),
+) -> HTMLResponse:
+    """Render Step 3 of the Rental Checkout flow (e-commerce style order finalization & receipt)."""
+    return templates.TemplateResponse(
+        request=request,
+        name="sewa_selesai.html",
+        context={
+            "app_name": APP_NAME,
+            "app_version": APP_VERSION,
+            "booking_code": booking_code.strip().upper(),
+            "buyer_username": current_user.full_name,
+            "buyer_email": current_user.email,
         },
     )
 
@@ -323,15 +405,22 @@ async def create_booking(
         daily_rate_snapshot = int(motor["daily_rate"])
         total_cost = duration_days * daily_rate_snapshot
         booking_code = _generate_booking_code(conn)
+        payment_ref = _generate_payment_reference(
+            payload.payment_method,
+            payload.payment_channel,
+            booking_code,
+            payload.customer_phone,
+        )
 
         cur_booking = conn.execute(
             """
             INSERT INTO bookings (
                 booking_code, user_id, motor_id, pickup_location_id,
                 start_date, end_date, duration_days, daily_rate_snapshot,
-                total_cost, status, notes
+                total_cost, status, notes,
+                payment_method, payment_channel, payment_status, payment_reference, document_status
             )
-            VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, 'Menunggu', ?)
+            VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, 'Menunggu', ?, ?, ?, 'Menunggu Pembayaran', ?, 'Valid')
             """,
             (
                 booking_code,
@@ -344,6 +433,9 @@ async def create_booking(
                 daily_rate_snapshot,
                 total_cost,
                 payload.notes,
+                payload.payment_method,
+                payload.payment_channel,
+                payment_ref,
             ),
         )
         booking_id = int(cur_booking.lastrowid)
@@ -659,4 +751,73 @@ async def request_booking_change(
     return BookingChangeSubmitResponse(
         message=f"Permintaan perubahan pesanan {cleaned_code} dikirim dan menunggu konfirmasi admin.",
         booking=booking_item,
+    )
+
+
+@router.post(
+    "/api/v1/bookings/{booking_code}/debug-pay",
+    response_model=PaymentDebugResponse,
+    summary="Debug: Simulasikan Pembayaran Berhasil",
+)
+async def debug_mark_booking_paid(
+    booking_code: str,
+    request: Request,
+    current_user: AuthUserResponse = Depends(require_buyer_api),
+) -> PaymentDebugResponse:
+    """Debug endpoint to immediately mark a buyer's booking payment as Lunas."""
+    cleaned_code = booking_code.strip().upper()
+    client_ip = request.client.host if request.client else "unknown"
+
+    with get_write_connection() as conn:
+        row = conn.execute(
+            "SELECT id, user_id, status, payment_status FROM bookings WHERE UPPER(booking_code) = ?",
+            (cleaned_code,),
+        ).fetchone()
+        if row is None:
+            raise HTTPException(status_code=404, detail="Kode booking tidak ditemukan.")
+        if int(row["user_id"]) != current_user.id:
+            raise HTTPException(
+                status_code=403,
+                detail="Anda tidak memiliki akses untuk memproses pembayaran pesanan ini.",
+            )
+        if row["status"] == "Dibatalkan":
+            raise HTTPException(
+                status_code=409,
+                detail="Pesanan yang sudah dibatalkan tidak dapat dibayar.",
+            )
+
+        conn.execute(
+            """
+            UPDATE bookings
+            SET payment_status = 'Lunas',
+                paid_at = COALESCE(paid_at, datetime('now')),
+                document_status = 'Valid',
+                updated_at = datetime('now')
+            WHERE id = ?
+            """,
+            (row["id"],),
+        )
+
+        conn.execute(
+            """
+            INSERT INTO audit_logs (user_id, action, target_table, target_id, ip_address, details)
+            VALUES (?, 'DEBUG_PAYMENT_SUCCESS', 'bookings', ?, ?, ?)
+            """,
+            (
+                current_user.id,
+                str(row["id"]),
+                client_ip,
+                f"Simulasi pembayaran berhasil (Lunas) untuk pesanan {cleaned_code}.",
+            ),
+        )
+
+        updated_row = conn.execute(
+            _BOOKING_SELECT + " WHERE b.id = ?",
+            (row["id"],),
+        ).fetchone()
+        change_map = load_pending_change_requests_map(conn, [int(row["id"])])
+
+    return PaymentDebugResponse(
+        message=f"Pembayaran untuk {cleaned_code} berhasil dikonfirmasi (Lunas).",
+        booking=_hydrate_booking_item(dict(updated_row), change_map.get(int(row["id"]))),
     )

@@ -46,7 +46,7 @@ def test_catalog_and_booking_pages_render_with_security_headers():
 
         checkout_res = client.get("/sewa", params={"motor_id": 2})
         assert checkout_res.status_code == 200
-        assert "Konfirmasi &amp; Formulir Sewa Motor" in checkout_res.text
+        assert "1. Detail Unit &amp; Jadwal Penyewaan" in checkout_res.text
         assert 'data-preselected-motor="2"' in checkout_res.text
         assert "/admin/dashboard" not in checkout_res.text
 
@@ -294,3 +294,74 @@ def test_admin_confirm_disewa_locks_auto_cancel_and_reschedule_approval():
                     conn.execute("DELETE FROM admin_notifications WHERE booking_code = ?", (created_code,))
                     conn.execute("DELETE FROM audit_logs WHERE details LIKE ?", (f"%{created_code}%",))
                 conn.execute("UPDATE motors SET status = 'Tersedia' WHERE id IN (4, 7)")
+
+
+def test_three_step_checkout_payment_and_final_summary():
+    created_code = None
+
+    with TestClient(app) as client:
+        try:
+            _login_buyer(client)
+
+            # Step 1 page (/sewa) has 3-step progress bar
+            step1 = client.get("/sewa", params={"motor_id": 2})
+            assert step1.status_code == 200
+            assert "Formulir &amp; Metode Bayar" in step1.text
+            assert "Pembayaran &amp; Validasi" in step1.text
+            assert "Finalisasi &amp; Ringkasan" in step1.text
+
+            # Submit booking with Indonesian E-Wallet (GoPay)
+            create_res = client.post(
+                "/api/v1/bookings",
+                json={
+                    "customer_name": "Krishna_KC",
+                    "customer_email": "krishna_kc@baliride.id",
+                    "customer_phone": "081234567891",
+                    "motor_id": 2,
+                    "pickup_location_id": 1,
+                    "start_date": "2027-06-10",
+                    "end_date": "2027-06-12",
+                    "notes": "Pembayaran via GoPay",
+                    "payment_method": "E-Wallet",
+                    "payment_channel": "GoPay",
+                },
+            )
+            assert create_res.status_code == 201
+            booking = create_res.json()["booking"]
+            created_code = booking["booking_code"]
+            assert booking["payment_method"] == "E-Wallet"
+            assert booking["payment_channel"] == "GoPay"
+            assert booking["payment_status"] == "Menunggu Pembayaran"
+            assert booking["document_status"] == "Valid"
+            assert booking["payment_reference"].startswith("GOPAY-")
+
+            # Step 2 page (/sewa/pembayaran/{code}) renders payment guide & debug button
+            step2 = client.get(f"/sewa/pembayaran/{created_code}")
+            assert step2.status_code == 200
+            assert "debug-pay-btn" in step2.text
+            assert "Dokumen Tervalidasi (Sementara)" in step2.text
+
+            # Trigger debug payment -> payment_status becomes Lunas
+            pay_res = client.post(f"/api/v1/bookings/{created_code}/debug-pay")
+            assert pay_res.status_code == 200
+            paid_booking = pay_res.json()["booking"]
+            assert paid_booking["payment_status"] == "Lunas"
+            assert paid_booking["paid_at"] is not None
+            assert paid_booking["document_status"] == "Valid"
+
+            # Step 3 page (/sewa/selesai/{code}) renders final e-commerce receipt
+            step3 = client.get(f"/sewa/selesai/{created_code}")
+            assert step3.status_code == 200
+            assert "E-Struk Pembayaran" in step3.text
+            assert "Status Perjalanan Pesanan" in step3.text
+
+            # Admin cannot access buyer payment or debug-pay endpoint
+            _login_admin(client)
+            assert client.get(f"/sewa/pembayaran/{created_code}").status_code == 403
+            assert client.post(f"/api/v1/bookings/{created_code}/debug-pay").status_code == 403
+        finally:
+            if created_code:
+                with get_write_connection() as conn:
+                    conn.execute("DELETE FROM bookings WHERE booking_code = ?", (created_code,))
+                    conn.execute("DELETE FROM admin_notifications WHERE booking_code = ?", (created_code,))
+                    conn.execute("DELETE FROM audit_logs WHERE details LIKE ?", (f"%{created_code}%",))

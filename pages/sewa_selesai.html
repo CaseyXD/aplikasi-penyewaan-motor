@@ -1,0 +1,162 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Finalisasi &amp; Ringkasan Pesanan — {{ app_name }}</title>
+    <link rel="stylesheet" href="/static/css/customer.css?v=20261215-1">
+</head>
+<body>
+    <header class="topbar-nav">
+        <div class="topbar-inner">
+            <a href="/katalog" class="brand">
+                <div class="brand-mark">BR</div>
+                <div>
+                    <div class="brand-title">BaliRide</div>
+                    <div class="brand-sub">Portal Pembeli • Sewa Motor Bali</div>
+                </div>
+            </a>
+            <nav class="nav-links" aria-label="Navigasi Pembeli">
+                <a href="/katalog" class="nav-link">Katalog Motor</a>
+                <a href="/pemesanan" class="nav-link">Pemesanan Saya</a>
+            </nav>
+            <div style="display:flex; align-items:center; gap:0.65rem;">
+                <a href="/profil" class="buyer-pill" title="Buka Profil Saya">
+                    <span class="buyer-avatar">{{ (buyer_username[:2] if buyer_username else 'BR')|upper }}</span>
+                    <div class="buyer-meta">
+                        <span class="buyer-name">{{ buyer_username }}</span>
+                        <span class="buyer-role">Profil Saya</span>
+                    </div>
+                </a>
+                <button type="button" id="logout-btn" class="nav-link nav-link-outline" style="background:transparent; cursor:pointer;">Keluar</button>
+            </div>
+        </div>
+    </header>
+
+    <main class="page-container" id="summary-root" data-booking-code="{{ booking_code }}">
+        <section class="checkout-stepper-card" aria-label="Tahapan Penyewaan">
+            <div class="stepper-track">
+                <div class="stepper-step is-done">
+                    <div class="stepper-circle">&#10003;</div>
+                    <div class="stepper-label">Formulir &amp; Metode Bayar</div>
+                    <div class="stepper-sub">Selesai</div>
+                </div>
+                <div class="stepper-step is-done">
+                    <div class="stepper-circle">&#10003;</div>
+                    <div class="stepper-label">Pembayaran &amp; Validasi</div>
+                    <div class="stepper-sub">Lunas &amp; Valid</div>
+                </div>
+                <div class="stepper-step is-active">
+                    <div class="stepper-circle">&#10003;</div>
+                    <div class="stepper-label">Finalisasi &amp; Ringkasan</div>
+                    <div class="stepper-sub">Pesanan selesai diproses</div>
+                </div>
+            </div>
+        </section>
+
+        <div id="summary-error" class="alert alert-error hidden" role="alert"></div>
+
+        <section class="receipt-hero" id="receipt-hero">
+            <div>
+                <h1 id="receipt-headline">Pembayaran Berhasil &amp; Pesanan Diterima!</h1>
+                <p id="receipt-subline">Terima kasih telah memesan di BaliRide. Pengelola akan segera mengonfirmasi kesiapan unit armada Anda.</p>
+                <div class="receipt-badges">
+                    <span class="receipt-pill" id="badge-booking-code">Kode: {{ booking_code }}</span>
+                    <span class="receipt-pill" id="badge-payment-status">Pembayaran: -</span>
+                    <span class="receipt-pill" id="badge-doc-status">Dokumen: Valid</span>
+                    <span class="receipt-pill" id="badge-order-status">Status: -</span>
+                </div>
+            </div>
+            <button type="button" id="copy-code-btn" class="btn-secondary no-print">Salin Kode Booking</button>
+        </section>
+
+        <section class="panel" id="timeline-panel">
+            <div class="panel-header">
+                <div>
+                    <h2>Status Perjalanan Pesanan</h2>
+                    <p class="panel-sub">Pantau progres dari pembayaran hingga pengambilan motor di Bali.</p>
+                </div>
+            </div>
+            <div class="timeline-list" id="order-timeline"></div>
+        </section>
+
+        <section class="checkout-grid" id="receipt-content">
+            <div class="form-stack">
+                <article class="panel">
+                    <div class="panel-header">
+                        <h2>Ringkasan Unit &amp; Jadwal Sewa</h2>
+                    </div>
+
+                    <div class="checkout-product-preview" style="margin-bottom:1rem;">
+                        <div class="checkout-product-thumb" id="final-motor-thumb">
+                            <span>Foto Unit</span>
+                        </div>
+                        <div style="flex:1; min-width:0;">
+                            <strong id="final-motor-name" style="display:block; font-size:1.05rem;">-</strong>
+                            <span id="final-motor-specs" style="display:block; font-size:0.84rem; color:var(--muted);">-</span>
+                        </div>
+                    </div>
+
+                    <dl class="detail-dl" id="final-rental-dl"></dl>
+                </article>
+
+                <article class="panel">
+                    <div class="panel-header">
+                        <h2>Lokasi Pengambilan &amp; Validasi Dokumen</h2>
+                    </div>
+                    <dl class="detail-dl" id="final-pickup-dl"></dl>
+                </article>
+            </div>
+
+            <aside class="panel checkout-summary">
+                <div class="panel-header">
+                    <div>
+                        <h2>E-Struk Pembayaran</h2>
+                        <p class="panel-sub">Kesimpulan transaksi sewa motor BaliRide</p>
+                    </div>
+                </div>
+
+                <div class="summary-box">
+                    <div class="summary-row">
+                        <span>Metode Bayar</span>
+                        <strong id="final-pay-method">-</strong>
+                    </div>
+                    <div class="summary-row">
+                        <span>Channel</span>
+                        <span id="final-pay-channel">-</span>
+                    </div>
+                    <div class="summary-row">
+                        <span>No. Referensi</span>
+                        <span id="final-pay-ref">-</span>
+                    </div>
+                    <div class="summary-row">
+                        <span>Waktu Lunas</span>
+                        <span id="final-paid-at">-</span>
+                    </div>
+                    <div class="summary-row">
+                        <span>Subtotal Sewa</span>
+                        <span id="final-subtotal">Rp 0</span>
+                    </div>
+                    <div class="summary-row">
+                        <span>Biaya Layanan</span>
+                        <strong style="color:#166534;">GRATIS (Rp 0)</strong>
+                    </div>
+                    <div class="summary-row summary-total">
+                        <span>Total Dibayar</span>
+                        <span id="final-total">Rp 0</span>
+                    </div>
+                </div>
+
+                <div class="form-stack no-print" style="margin-top:1rem; gap:0.55rem;">
+                    <a href="/pemesanan" class="btn-primary" style="width:100%;">Lihat di Pemesanan Saya</a>
+                    <button type="button" id="print-receipt-btn" class="btn-secondary" style="width:100%;">Cetak / Simpan Bukti Sewa</button>
+                    <a href="/katalog" class="btn-secondary" style="width:100%;">Sewa Motor Lainnya</a>
+                </div>
+            </aside>
+        </section>
+    </main>
+
+    <script src="/static/js/session_actions.js?v=20261215-1"></script>
+    <script src="/static/js/sewa_selesai.js?v=20261215-1"></script>
+</body>
+</html>

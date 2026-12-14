@@ -4,7 +4,7 @@
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>Checkout Sewa Motor — {{ app_name }}</title>
-    <link rel="stylesheet" href="/static/css/customer.css?v=20261213-1">
+    <link rel="stylesheet" href="/static/css/customer.css?v=20261215-1">
 </head>
 <body>
     <header class="topbar-nav">
@@ -34,10 +34,32 @@
     </header>
 
     <main class="page-container">
-        <section class="hero-banner">
+        <section class="checkout-stepper-card" aria-label="Tahapan Penyewaan">
+            <div class="stepper-track">
+                <div class="stepper-step is-active">
+                    <div class="stepper-circle">1</div>
+                    <div class="stepper-label">Formulir &amp; Metode Bayar</div>
+                    <div class="stepper-sub">Isi jadwal, lokasi &amp; pilih bayar</div>
+                </div>
+                <div class="stepper-step">
+                    <div class="stepper-circle">2</div>
+                    <div class="stepper-label">Pembayaran &amp; Validasi</div>
+                    <div class="stepper-sub">Cara bayar &amp; cek dokumen</div>
+                </div>
+                <div class="stepper-step">
+                    <div class="stepper-circle">3</div>
+                    <div class="stepper-label">Finalisasi &amp; Ringkasan</div>
+                    <div class="stepper-sub">Bukti sewa &amp; kesimpulan</div>
+                </div>
+            </div>
+        </section>
+
+        <section class="zalora-address-bar">
             <div>
-                <h1>Konfirmasi &amp; Formulir Sewa Motor</h1>
-                <p>Halaman lanjutan pemesanan dari katalog. Lengkapi jadwal, lokasi pengambilan, dan detail penyewa sebelum mengajukan pesanan.</p>
+                <div class="zalora-address-title">
+                    <span id="summary-buyer-line">{{ buyer_username }} | {{ buyer_phone }}</span>
+                </div>
+                <div class="zalora-address-sub" id="summary-pickup-line">Pilih lokasi pengambilan unit motor di Bali</div>
             </div>
             <a href="/katalog" class="btn-secondary">&larr; Kembali ke Katalog</a>
         </section>
@@ -48,7 +70,7 @@
             <section class="panel form-stack">
                 <div class="panel-header">
                     <div>
-                        <h2>Detail Penyewaan</h2>
+                        <h2>1. Detail Unit &amp; Jadwal Penyewaan</h2>
                         <p class="panel-sub">Pastikan unit dan rentang tanggal sewa tidak bentrok.</p>
                     </div>
                 </div>
@@ -60,23 +82,20 @@
                     </select>
                 </div>
 
-                <div id="selected-motor-card" class="summary-box">
-                    <div class="summary-row">
-                        <span>Unit Terpilih</span>
-                        <strong id="preview-motor-name">-</strong>
+                <div id="selected-motor-card" class="checkout-product-preview">
+                    <div class="checkout-product-thumb" id="preview-motor-thumb">
+                        <span>Foto Unit</span>
                     </div>
-                    <div class="summary-row">
-                        <span>Spesifikasi</span>
-                        <span id="preview-motor-specs">-</span>
+                    <div style="flex:1; min-width:0;">
+                        <strong id="preview-motor-name" style="display:block; font-size:0.98rem;">-</strong>
+                        <span id="preview-motor-specs" style="display:block; font-size:0.82rem; color:var(--muted);">-</span>
+                        <span id="preview-motor-status" style="display:inline-block; font-size:0.78rem; margin-top:0.25rem; font-weight:600;">-</span>
                     </div>
-                    <div class="summary-row">
-                        <span>Status Armada</span>
-                        <span id="preview-motor-status">-</span>
-                    </div>
-                    <div>
-                        <div style="font-size: 0.8rem; color: var(--muted); margin-top: 0.25rem;">Jadwal aktif pada unit ini:</div>
-                        <div id="preview-booked-ranges" class="schedule-list"></div>
-                    </div>
+                </div>
+
+                <div>
+                    <div style="font-size: 0.8rem; color: var(--muted); margin-bottom: 0.25rem;">Jadwal terpesan aktif pada unit ini:</div>
+                    <div id="preview-booked-ranges" class="schedule-list"></div>
                 </div>
 
                 <div id="date-conflict-alert" class="alert alert-warn hidden" role="alert"></div>
@@ -115,46 +134,66 @@
                     <input type="email" id="customer-email" maxlength="120" value="{{ buyer_email }}" required>
                 </div>
 
+                <div class="doc-valid-card">
+                    <div>
+                        <div class="doc-valid-title">Status Validasi Dokumen (KTP &amp; SIM C)</div>
+                        <div class="doc-valid-desc">Dokumen dinyatakan <strong>Valid (Sementara)</strong> selama modul halaman validasi dokumen sedang dikembangkan.</div>
+                    </div>
+                    <span class="doc-badge-valid">&#10003; Valid</span>
+                </div>
+
                 <div class="field-group">
                     <label for="booking-notes">Catatan Tambahan (Opsional)</label>
-                    <textarea id="booking-notes" rows="3" maxlength="300" placeholder="Contoh: Minta 2 helm ukuran M &amp; L, tambah jas hujan, atau jam pengantaran..."></textarea>
+                    <textarea id="booking-notes" rows="2" maxlength="300" placeholder="Contoh: Minta 2 helm ukuran M &amp; L, tambah jas hujan, atau jam pengantaran..."></textarea>
                 </div>
             </section>
 
             <aside class="panel checkout-summary">
                 <div class="panel-header">
                     <div>
-                        <h2>Ringkasan Pembayaran</h2>
-                        <p class="panel-sub">Total dihitung otomatis dari tarif harian unit.</p>
+                        <h2>Metode Pembayaran</h2>
+                        <p class="panel-sub">Pilih metode bayar yang umum di Indonesia.</p>
                     </div>
+                </div>
+
+                <div class="payment-method-list" id="payment-method-list"></div>
+
+                <div class="panel-header" style="margin-top:0.5rem; margin-bottom:0.65rem;">
+                    <h2>Jumlah Pesanan</h2>
                 </div>
 
                 <div class="summary-box">
                     <div class="summary-row">
-                        <span>Tarif Harian</span>
-                        <strong id="calc-daily-rate">Rp 0</strong>
+                        <span>Subtotal Sewa</span>
+                        <strong id="calc-subtotal-cost">Rp 0</strong>
                     </div>
                     <div class="summary-row">
-                        <span>Durasi Sewa</span>
-                        <strong id="calc-duration">0 hari</strong>
+                        <span>Tarif Harian &times; Durasi</span>
+                        <span id="calc-rate-duration">Rp 0 &times; 0 hr</span>
+                    </div>
+                    <div class="summary-row">
+                        <span>Biaya Layanan</span>
+                        <strong style="color:#166534;">GRATIS (Rp 0)</strong>
+                    </div>
+                    <div class="summary-row">
+                        <span>Helm SNI &amp; Jas Hujan</span>
+                        <span>Termasuk</span>
                     </div>
                     <div class="summary-row summary-total">
-                        <span>Total Pesanan</span>
+                        <span>Total Pembayaran</span>
                         <span id="calc-total-cost">Rp 0</span>
                     </div>
                 </div>
 
-                <p class="panel-sub" style="margin: 0.9rem 0;">
-                    Pembayaran dilakukan saat serah terima unit atau konfirmasi pengelola. Anda dapat memantau status di halaman <strong>Pemesanan Saya</strong>.
+                <button type="submit" id="submit-booking-btn" class="btn-primary" style="width:100%; margin-top:1rem; padding:0.78rem 1rem;">Pesan &amp; Lanjut ke Pembayaran &rarr;</button>
+                <p class="panel-sub" style="margin-top: 0.65rem; text-align:center;">
+                    Langkah selanjutnya: instruksi pembayaran &amp; status validasi dokumen.
                 </p>
-
-                <button type="submit" id="submit-booking-btn" class="btn-primary" style="width:100%;">Ajukan Pemesanan Sekarang</button>
-                <a href="/pemesanan" id="go-orders-link" class="btn-secondary hidden" style="width:100%; justify-content:center; margin-top:0.65rem;">Lihat Pemesanan Saya</a>
             </aside>
         </form>
     </main>
 
-    <script src="/static/js/session_actions.js?v=20261213-1"></script>
-    <script src="/static/js/sewa_motor.js?v=20261213-1"></script>
+    <script src="/static/js/session_actions.js?v=20261215-1"></script>
+    <script src="/static/js/sewa_motor.js?v=20261215-1"></script>
 </body>
 </html>

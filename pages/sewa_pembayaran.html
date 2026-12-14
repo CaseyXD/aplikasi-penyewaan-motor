@@ -1,0 +1,184 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Pembayaran &amp; Validasi Dokumen — {{ app_name }}</title>
+    <link rel="stylesheet" href="/static/css/customer.css?v=20261215-1">
+</head>
+<body>
+    <header class="topbar-nav">
+        <div class="topbar-inner">
+            <a href="/katalog" class="brand">
+                <div class="brand-mark">BR</div>
+                <div>
+                    <div class="brand-title">BaliRide</div>
+                    <div class="brand-sub">Portal Pembeli • Sewa Motor Bali</div>
+                </div>
+            </a>
+            <nav class="nav-links" aria-label="Navigasi Pembeli">
+                <a href="/katalog" class="nav-link">Katalog Motor</a>
+                <a href="/pemesanan" class="nav-link">Pemesanan Saya</a>
+            </nav>
+            <div style="display:flex; align-items:center; gap:0.65rem;">
+                <a href="/profil" class="buyer-pill" title="Buka Profil Saya">
+                    <span class="buyer-avatar">{{ (buyer_username[:2] if buyer_username else 'BR')|upper }}</span>
+                    <div class="buyer-meta">
+                        <span class="buyer-name">{{ buyer_username }}</span>
+                        <span class="buyer-role">Profil Saya</span>
+                    </div>
+                </a>
+                <button type="button" id="logout-btn" class="nav-link nav-link-outline" style="background:transparent; cursor:pointer;">Keluar</button>
+            </div>
+        </div>
+    </header>
+
+    <main class="page-container" id="payment-root" data-booking-code="{{ booking_code }}">
+        <section class="checkout-stepper-card" aria-label="Tahapan Penyewaan">
+            <div class="stepper-track">
+                <div class="stepper-step is-done">
+                    <div class="stepper-circle">&#10003;</div>
+                    <div class="stepper-label">Formulir &amp; Metode Bayar</div>
+                    <div class="stepper-sub">Data pesanan tersimpan</div>
+                </div>
+                <div class="stepper-step is-active">
+                    <div class="stepper-circle">2</div>
+                    <div class="stepper-label">Pembayaran &amp; Validasi</div>
+                    <div class="stepper-sub">Cara bayar &amp; cek dokumen</div>
+                </div>
+                <div class="stepper-step">
+                    <div class="stepper-circle">3</div>
+                    <div class="stepper-label">Finalisasi &amp; Ringkasan</div>
+                    <div class="stepper-sub">Bukti sewa &amp; kesimpulan</div>
+                </div>
+            </div>
+        </section>
+
+        <div id="payment-error" class="alert alert-error hidden" role="alert"></div>
+
+        <section class="payment-wait-banner" id="payment-status-banner">
+            <div>
+                <strong id="wait-banner-title" style="font-size:1rem;">Menunggu Pembayaran Selesai</strong>
+                <div id="wait-banner-sub" style="font-size:0.84rem; color:var(--muted); margin-top:0.15rem;">
+                    Kode Booking: <strong>{{ booking_code }}</strong> • Selesaikan pembayaran sebelum batas waktu berakhir.
+                </div>
+            </div>
+            <span class="countdown-pill" id="payment-countdown">23:59:59</span>
+        </section>
+
+        <section class="checkout-grid" id="payment-content" style="margin-top: 1rem;">
+            <div class="form-stack">
+                <article class="panel">
+                    <div class="panel-header">
+                        <div>
+                            <h2>Status Validasi Dokumen Penyewa</h2>
+                            <p class="panel-sub">Verifikasi KTP &amp; SIM C untuk keamanan penyewaan unit.</p>
+                        </div>
+                        <span class="doc-badge-valid" id="doc-status-badge">&#10003; Valid</span>
+                    </div>
+
+                    <div class="doc-valid-card">
+                        <div>
+                            <div class="doc-valid-title" id="doc-valid-title">Dokumen Tervalidasi (Sementara)</div>
+                            <div class="doc-valid-desc">
+                                KTP &amp; SIM C untuk akun <strong>{{ buyer_username }}</strong> disetel <strong>Valid</strong> secara sementara karena halaman validasi dokumen lengkap belum dikembangkan.
+                            </div>
+                        </div>
+                    </div>
+                </article>
+
+                <article class="panel">
+                    <div class="panel-header">
+                        <div>
+                            <h2 id="pay-method-heading">Cara Pembayaran</h2>
+                            <p class="panel-sub" id="pay-channel-sub">-</p>
+                        </div>
+                        <span class="pill pill-unpaid" id="pay-status-pill">Menunggu Pembayaran</span>
+                    </div>
+
+                    <div id="va-ref-box" class="va-box">
+                        <div>
+                            <div style="font-size:0.78rem; color:var(--muted);" id="ref-label">Nomor Referensi / Virtual Account</div>
+                            <div class="va-code-text" id="payment-ref-code">-</div>
+                        </div>
+                        <button type="button" id="copy-ref-btn" class="btn-secondary">Salin Nomor</button>
+                    </div>
+
+                    <div id="qris-preview-box" class="qris-card-box hidden">
+                        <div style="font-weight:700; font-size:0.9rem;">QRIS BaliRide Official</div>
+                        <div class="qris-matrix" aria-hidden="true"></div>
+                        <div style="font-size:0.8rem; color:var(--muted);">Scan kode QR di atas lewat GoPay, OVO, DANA, ShopeePay, BCA Mobile, Livin', atau BRImo.</div>
+                    </div>
+
+                    <h3 style="font-size:0.92rem; margin: 0.75rem 0 0.45rem;">Langkah Pembayaran</h3>
+                    <ol class="guide-steps" id="payment-guide-steps"></ol>
+
+                    <div class="debug-pay-box" id="debug-pay-box">
+                        <div>
+                            <strong style="font-size:0.9rem; display:block;">Mode Pengujian / Debug Pembayaran</strong>
+                            <span style="font-size:0.8rem; color:var(--muted);">Klik tombol ini untuk langsung menyelesaikan pembayaran tanpa gateway eksternal dan lanjut ke tahap akhir.</span>
+                        </div>
+                        <button type="button" id="debug-pay-btn" class="btn-debug-pay">Debug: Pembayaran Berhasil</button>
+                    </div>
+
+                    <div id="already-paid-box" class="alert alert-success hidden" style="margin-top:1rem;">
+                        Pembayaran untuk pesanan ini sudah berstatus <strong>Lunas</strong>.
+                        <a href="/sewa/selesai/{{ booking_code }}" class="btn-primary" style="margin-left:0.65rem;">Lihat Ringkasan Akhir &rarr;</a>
+                    </div>
+                </article>
+            </div>
+
+            <aside class="panel checkout-summary">
+                <div class="panel-header">
+                    <div>
+                        <h2>Ringkasan Pesanan</h2>
+                        <p class="panel-sub">Kode: <strong>{{ booking_code }}</strong></p>
+                    </div>
+                </div>
+
+                <div class="checkout-product-preview" style="margin-bottom:0.85rem;">
+                    <div class="checkout-product-thumb" id="summary-motor-thumb">
+                        <span>Foto Unit</span>
+                    </div>
+                    <div style="flex:1; min-width:0;">
+                        <strong id="summary-motor-name" style="display:block; font-size:0.94rem;">-</strong>
+                        <span id="summary-motor-meta" style="display:block; font-size:0.78rem; color:var(--muted);">-</span>
+                    </div>
+                </div>
+
+                <div class="summary-box">
+                    <div class="summary-row">
+                        <span>Penyewa</span>
+                        <strong id="summary-customer">-</strong>
+                    </div>
+                    <div class="summary-row">
+                        <span>Jadwal Sewa</span>
+                        <span id="summary-dates">-</span>
+                    </div>
+                    <div class="summary-row">
+                        <span>Lokasi Ambil</span>
+                        <span id="summary-pickup">-</span>
+                    </div>
+                    <div class="summary-row">
+                        <span>Tarif &times; Durasi</span>
+                        <span id="summary-rate-days">-</span>
+                    </div>
+                    <div class="summary-row">
+                        <span>Biaya Layanan</span>
+                        <strong style="color:#166534;">GRATIS (Rp 0)</strong>
+                    </div>
+                    <div class="summary-row summary-total">
+                        <span>Total Tagihan</span>
+                        <span id="summary-total">Rp 0</span>
+                    </div>
+                </div>
+
+                <a href="/pemesanan" class="btn-secondary" style="width:100%; justify-content:center; margin-top:0.85rem;">Cek di Pemesanan Saya</a>
+            </aside>
+        </section>
+    </main>
+
+    <script src="/static/js/session_actions.js?v=20261215-1"></script>
+    <script src="/static/js/sewa_pembayaran.js?v=20261215-1"></script>
+</body>
+</html>

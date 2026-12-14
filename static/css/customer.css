@@ -1712,6 +1712,451 @@ a.buyer-pill:hover {
     font-weight: 700;
 }
 
+/* --- 3-Step E-Commerce Checkout Progress Bar --- */
+.checkout-stepper-card {
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: var(--radius);
+    padding: 1.1rem 1.5rem;
+    margin-bottom: 1.15rem;
+}
+
+.stepper-track {
+    display: grid;
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    position: relative;
+    gap: 0.75rem;
+}
+
+.stepper-step {
+    position: relative;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    text-align: center;
+    gap: 0.4rem;
+    z-index: 1;
+}
+
+.stepper-step:not(:last-child)::after {
+    content: "";
+    position: absolute;
+    top: 17px;
+    left: calc(50% + 22px);
+    width: calc(100% - 44px);
+    height: 3px;
+    background: #e2e8f0;
+    z-index: 0;
+}
+
+.stepper-step.is-done:not(:last-child)::after {
+    background: var(--primary);
+}
+
+.stepper-circle {
+    width: 36px;
+    height: 36px;
+    border-radius: 50%;
+    border: 2px solid #cbd5e1;
+    background: #ffffff;
+    color: var(--muted);
+    font-weight: 700;
+    font-size: 0.88rem;
+    display: grid;
+    place-items: center;
+    position: relative;
+    z-index: 1;
+}
+
+.stepper-step.is-active .stepper-circle {
+    border-color: var(--primary);
+    background: var(--primary);
+    color: #ffffff;
+    box-shadow: 0 0 0 4px rgba(13, 148, 136, 0.16);
+}
+
+.stepper-step.is-done .stepper-circle {
+    border-color: var(--primary);
+    background: #ccfbf1;
+    color: var(--primary-dark);
+}
+
+.stepper-label {
+    font-size: 0.84rem;
+    font-weight: 700;
+    color: var(--muted);
+}
+
+.stepper-sub {
+    font-size: 0.74rem;
+    color: var(--muted);
+}
+
+.stepper-step.is-active .stepper-label,
+.stepper-step.is-done .stepper-label {
+    color: var(--text);
+}
+
+/* Zalora-inspired Checkout Cards & Payment Methods */
+.zalora-address-bar {
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: var(--radius);
+    padding: 1rem 1.25rem;
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    gap: 1rem;
+    margin-bottom: 1rem;
+    flex-wrap: wrap;
+}
+
+.zalora-address-title {
+    font-weight: 700;
+    font-size: 0.94rem;
+    display: flex;
+    align-items: center;
+    gap: 0.45rem;
+}
+
+.zalora-address-sub {
+    font-size: 0.83rem;
+    color: var(--muted);
+    margin-top: 0.15rem;
+}
+
+.checkout-product-preview {
+    display: flex;
+    align-items: center;
+    gap: 0.95rem;
+    background: #f8fafc;
+    border: 1px solid var(--border);
+    border-radius: 10px;
+    padding: 0.85rem;
+}
+
+.checkout-product-thumb {
+    width: 108px;
+    height: 78px;
+    border-radius: 8px;
+    border: 1px solid var(--border);
+    background: #e2e8f0;
+    overflow: hidden;
+    flex-shrink: 0;
+    display: grid;
+    place-items: center;
+    font-size: 0.74rem;
+    font-weight: 700;
+    color: var(--muted);
+}
+
+.checkout-product-thumb img {
+    width: 100%;
+    height: 100%;
+    object-fit: cover;
+    display: block;
+}
+
+.doc-valid-card {
+    background: #f0fdf4;
+    border: 1px solid #bbf7d0;
+    border-radius: 10px;
+    padding: 0.9rem 1rem;
+    display: flex;
+    justify-content: space-between;
+    align-items: flex-start;
+    gap: 0.85rem;
+    flex-wrap: wrap;
+}
+
+.doc-valid-title {
+    font-size: 0.9rem;
+    font-weight: 700;
+    color: #166534;
+}
+
+.doc-valid-desc {
+    font-size: 0.8rem;
+    color: #15803d;
+    margin-top: 0.2rem;
+}
+
+.doc-badge-valid {
+    background: #16a34a;
+    color: #ffffff;
+    font-size: 0.75rem;
+    font-weight: 700;
+    padding: 0.25rem 0.65rem;
+    border-radius: 999px;
+    white-space: nowrap;
+}
+
+.payment-method-list {
+    display: flex;
+    flex-direction: column;
+    gap: 0.55rem;
+    margin-bottom: 1rem;
+}
+
+.payment-method-item {
+    border: 1px solid var(--border);
+    border-radius: 10px;
+    padding: 0.75rem 0.9rem;
+    cursor: pointer;
+    transition: border-color 0.15s ease, background 0.15s ease;
+    background: #fff;
+}
+
+.payment-method-item.selected {
+    border-color: var(--primary);
+    background: #f0fdfa;
+}
+
+.payment-method-head {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 0.5rem;
+}
+
+.payment-method-radio-row {
+    display: flex;
+    align-items: center;
+    gap: 0.55rem;
+    font-weight: 700;
+    font-size: 0.88rem;
+}
+
+.payment-method-desc {
+    font-size: 0.76rem;
+    color: var(--muted);
+    margin-top: 0.2rem;
+    padding-left: 1.45rem;
+}
+
+.payment-channel-pills {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0.4rem;
+    margin-top: 0.55rem;
+    padding-left: 1.45rem;
+}
+
+.payment-channel-pill {
+    border: 1px solid #cbd5e1;
+    background: #ffffff;
+    color: var(--text);
+    border-radius: 999px;
+    padding: 0.25rem 0.68rem;
+    font: inherit;
+    font-size: 0.76rem;
+    font-weight: 600;
+    cursor: pointer;
+}
+
+.payment-channel-pill.active {
+    background: var(--primary);
+    color: #ffffff;
+    border-color: var(--primary);
+}
+
+/* Step 2 Payment Page */
+.payment-wait-banner {
+    background: #fffbeb;
+    border: 1px solid #fde68a;
+    border-radius: var(--radius);
+    padding: 1rem 1.25rem;
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    gap: 1rem;
+    flex-wrap: wrap;
+}
+
+.countdown-pill {
+    background: #92400e;
+    color: #ffffff;
+    font-weight: 700;
+    font-size: 0.86rem;
+    padding: 0.35rem 0.8rem;
+    border-radius: 999px;
+    font-variant-numeric: tabular-nums;
+}
+
+.va-box {
+    background: #f8fafc;
+    border: 1px dashed #94a3b8;
+    border-radius: 10px;
+    padding: 1rem;
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    gap: 1rem;
+    flex-wrap: wrap;
+    margin: 0.85rem 0;
+}
+
+.va-code-text {
+    font-size: 1.3rem;
+    font-weight: 800;
+    letter-spacing: 0.05em;
+    color: var(--text);
+    font-variant-numeric: tabular-nums;
+}
+
+.qris-card-box {
+    background: #f8fafc;
+    border: 1px solid var(--border);
+    border-radius: 10px;
+    padding: 1.15rem;
+    text-align: center;
+    margin: 0.85rem 0;
+}
+
+.qris-matrix {
+    width: 148px;
+    height: 148px;
+    margin: 0.65rem auto;
+    border: 8px solid #0f172a;
+    border-radius: 10px;
+    background:
+        repeating-linear-gradient(90deg, #0f172a 0 8px, #ffffff 8px 16px),
+        repeating-linear-gradient(0deg, #0f172a 0 8px, #ffffff 8px 16px);
+    background-blend-mode: difference;
+}
+
+.guide-steps {
+    padding-left: 1.2rem;
+    display: flex;
+    flex-direction: column;
+    gap: 0.4rem;
+    font-size: 0.86rem;
+    color: #334155;
+}
+
+.debug-pay-box {
+    background: linear-gradient(135deg, #ecfeff 0%, #f0fdfa 100%);
+    border: 1.5px dashed var(--primary);
+    border-radius: var(--radius);
+    padding: 1rem 1.15rem;
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    gap: 1rem;
+    flex-wrap: wrap;
+    margin-top: 1rem;
+}
+
+.btn-debug-pay {
+    background: #0f172a;
+    color: #ffffff;
+    border: none;
+    border-radius: 8px;
+    padding: 0.65rem 1.15rem;
+    font: inherit;
+    font-size: 0.88rem;
+    font-weight: 700;
+    cursor: pointer;
+}
+
+.btn-debug-pay:hover {
+    background: var(--primary-dark);
+}
+
+.btn-debug-pay:disabled {
+    opacity: 0.55;
+    cursor: not-allowed;
+}
+
+/* Step 3 Finalization Receipt */
+.receipt-hero {
+    background: linear-gradient(135deg, #065f46 0%, #0d9488 100%);
+    color: #ffffff;
+    border-radius: var(--radius);
+    padding: 1.5rem 1.75rem;
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    gap: 1.25rem;
+    flex-wrap: wrap;
+}
+
+.receipt-hero h1 {
+    font-size: 1.45rem;
+    font-weight: 700;
+    margin-bottom: 0.25rem;
+}
+
+.receipt-hero p {
+    color: #d1fae5;
+    font-size: 0.9rem;
+}
+
+.receipt-badges {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0.45rem;
+    margin-top: 0.65rem;
+}
+
+.receipt-pill {
+    background: rgba(255, 255, 255, 0.18);
+    border: 1px solid rgba(255, 255, 255, 0.3);
+    color: #ffffff;
+    font-size: 0.76rem;
+    font-weight: 700;
+    padding: 0.25rem 0.65rem;
+    border-radius: 999px;
+}
+
+.timeline-list {
+    display: grid;
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+    gap: 0.75rem;
+}
+
+.timeline-item {
+    background: #f8fafc;
+    border: 1px solid var(--border);
+    border-radius: 10px;
+    padding: 0.75rem 0.85rem;
+    font-size: 0.82rem;
+}
+
+.timeline-item.is-done {
+    background: #f0fdf4;
+    border-color: #bbf7d0;
+}
+
+.timeline-item.is-current {
+    background: #eff6ff;
+    border-color: #bfdbfe;
+}
+
+.timeline-title {
+    font-weight: 700;
+    margin-bottom: 0.2rem;
+}
+
+.timeline-sub {
+    color: var(--muted);
+    font-size: 0.76rem;
+}
+
+.pill-paid { background: var(--ok-bg); color: var(--ok-text); }
+.pill-unpaid { background: var(--warn-bg); color: var(--warn-text); }
+
+@media print {
+    .topbar-nav,
+    .checkout-stepper-card,
+    .no-print {
+        display: none !important;
+    }
+    body {
+        background: #ffffff;
+    }
+}
+
 @media (max-width: 1024px) {
     .filter-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
     .motor-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
@@ -1724,6 +2169,7 @@ a.buyer-pill:hover {
     .product-hero { grid-template-columns: 1fr; }
     .catalog-shell { grid-template-columns: 1fr; }
     .filter-sidebar { position: static; }
+    .timeline-list { grid-template-columns: repeat(2, minmax(0, 1fr)); }
 }
 
 @media (max-width: 640px) {
@@ -1737,4 +2183,6 @@ a.buyer-pill:hover {
     .orders-search-bar { flex-direction: column; }
     .detail-spec-grid { grid-template-columns: 1fr; }
     .product-spec-row { grid-template-columns: 1fr; gap: 0.2rem; }
+    .stepper-label { font-size: 0.74rem; }
+    .timeline-list { grid-template-columns: 1fr; }
 }

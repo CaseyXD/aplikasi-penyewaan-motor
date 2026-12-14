@@ -151,6 +151,14 @@
             " (" + b.duration_days + " hari)";
         details.append(title, meta);
 
+        const payInfo = document.createElement("div");
+        payInfo.className = "order-item-notes";
+        payInfo.textContent =
+            "Pembayaran: " + (b.payment_channel || b.payment_method || "-") +
+            " (" + (b.payment_status || "Menunggu Pembayaran") + ") • Dokumen: " +
+            (b.document_status || "Valid");
+        details.appendChild(payInfo);
+
         if (b.notes) {
             const notes = document.createElement("div");
             notes.className = "order-item-notes";
@@ -206,6 +214,20 @@
 
         const actions = document.createElement("div");
         actions.className = "order-actions";
+
+        if (b.status !== "Dibatalkan" && b.payment_status === "Menunggu Pembayaran") {
+            const payLink = document.createElement("a");
+            payLink.href = "/sewa/pembayaran/" + encodeURIComponent(b.booking_code);
+            payLink.className = "btn-primary";
+            payLink.textContent = "Lanjutkan Bayar";
+            actions.appendChild(payLink);
+        } else if (b.payment_status === "Lunas") {
+            const receiptLink = document.createElement("a");
+            receiptLink.href = "/sewa/selesai/" + encodeURIComponent(b.booking_code);
+            receiptLink.className = "btn-secondary";
+            receiptLink.textContent = "Ringkasan / Struk";
+            actions.appendChild(receiptLink);
+        }
 
         if (b.status === "Menunggu" || b.status === "Dikonfirmasi") {
             const editBtn = document.createElement("button");
