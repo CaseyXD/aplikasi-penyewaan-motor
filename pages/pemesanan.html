@@ -3,8 +3,8 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>Pemesanan &amp; Penyewaan Motor — {{ app_name }}</title>
-    <link rel="stylesheet" href="/static/css/customer.css?v=20261212-2">
+    <title>Pemesanan Saya — {{ app_name }}</title>
+    <link rel="stylesheet" href="/static/css/customer.css?v=20261213-1">
 </head>
 <body>
     <header class="topbar-nav">
@@ -21,161 +21,59 @@
                 <a href="/pemesanan" class="nav-link active">Pemesanan Saya</a>
             </nav>
             <div style="display:flex; align-items:center; gap:0.65rem;">
-                <div class="buyer-pill" title="Akun Pembeli Aktif">
-                    <span class="buyer-avatar">BR</span>
+                <a href="/profil" class="buyer-pill" title="Buka Profil Saya">
+                    <span class="buyer-avatar">{{ (buyer_username[:2] if buyer_username else 'BR')|upper }}</span>
                     <div class="buyer-meta">
                         <span class="buyer-name">{{ buyer_username }}</span>
-                        <span class="buyer-role">Pembeli</span>
+                        <span class="buyer-role">Profil Saya</span>
                     </div>
-                </div>
+                </a>
                 <button type="button" id="logout-btn" class="nav-link nav-link-outline" style="background:transparent; cursor:pointer;">Keluar</button>
             </div>
         </div>
     </header>
 
     <main class="page-container">
-        <section class="hero-banner">
-            <div>
-                <h1>Pemesanan &amp; Penyewaan Motor</h1>
-                <p>Lengkapi formulir penyewaan untuk memesan unit pilihan Anda, pantau status kode booking, dan kelola pesanan yang masih menunggu konfirmasi.</p>
-            </div>
-            <a href="/katalog" class="btn-secondary">&larr; Kembali ke Katalog Motor</a>
-        </section>
-
-        <section class="booking-layout">
-            <article class="panel">
-                <div class="panel-header">
-                    <div>
-                        <h2>Formulir Pemesanan Baru</h2>
-                        <p class="panel-sub">Total biaya dihitung otomatis berdasarkan tarif unit dan durasi sewa.</p>
+        <div class="portal-layout">
+            <aside class="portal-sidebar" aria-label="Menu Akun Pembeli">
+                <div class="portal-user-box">
+                    <div class="portal-user-avatar">{{ (buyer_username[:2] if buyer_username else 'BR')|upper }}</div>
+                    <div class="portal-user-info">
+                        <div class="portal-user-name">{{ buyer_username }}</div>
+                        <a href="/profil" class="portal-edit-link">Ubah Profil</a>
                     </div>
                 </div>
+                <nav class="portal-menu">
+                    <a href="/profil" class="portal-menu-item">Akun Saya</a>
+                    <a href="/pemesanan" class="portal-menu-item active">Pemesanan Saya</a>
+                    <a href="/katalog" class="portal-menu-item">Katalog Motor</a>
+                </nav>
+            </aside>
+
+            <section class="portal-content">
+                <div class="status-tabs" role="tablist" aria-label="Filter Status Pesanan">
+                    <button type="button" class="status-tab active" data-status="">Semua</button>
+                    <button type="button" class="status-tab" data-status="Menunggu">Menunggu</button>
+                    <button type="button" class="status-tab" data-status="Dikonfirmasi">Dikonfirmasi</button>
+                    <button type="button" class="status-tab" data-status="Berjalan">Berjalan</button>
+                    <button type="button" class="status-tab" data-status="Selesai">Selesai</button>
+                    <button type="button" class="status-tab" data-status="Dibatalkan">Dibatalkan</button>
+                </div>
+
+                <form id="booking-search-form" class="orders-search-bar">
+                    <input type="search" id="booking-search-input" maxlength="80" placeholder="Kamu bisa cari berdasarkan kode pesanan, nama motor, atau plat nomor">
+                    <button type="submit" id="booking-search-btn" class="btn-primary">Cari</button>
+                    <button type="button" id="refresh-bookings-btn" class="btn-secondary">Muat Ulang</button>
+                </form>
 
                 <div id="booking-feedback" class="alert hidden" role="status"></div>
 
-                <form id="booking-form" class="form-stack" data-preselected-motor="{{ preselected_motor_id or '' }}">
-                    <div class="field-group">
-                        <label for="motor-select">Pilih Unit Motor *</label>
-                        <select id="motor-select" required>
-                            <option value="">Memuat daftar motor...</option>
-                        </select>
-                    </div>
-
-                    <div id="selected-motor-card" class="summary-box">
-                        <div class="summary-row">
-                            <span>Unit Terpilih</span>
-                            <strong id="preview-motor-name">-</strong>
-                        </div>
-                        <div class="summary-row">
-                            <span>Spesifikasi</span>
-                            <span id="preview-motor-specs">-</span>
-                        </div>
-                        <div class="summary-row">
-                            <span>Status Armada</span>
-                            <span id="preview-motor-status">-</span>
-                        </div>
-                        <div>
-                            <div style="font-size: 0.8rem; color: var(--muted); margin-top: 0.25rem;">Jadwal aktif pada unit ini:</div>
-                            <div id="preview-booked-ranges" class="schedule-list"></div>
-                        </div>
-                    </div>
-
-                    <div id="date-conflict-alert" class="alert alert-warn hidden" role="alert"></div>
-
-                    <div class="form-grid-2">
-                        <div class="field-group">
-                            <label for="start-date">Tanggal Mulai Sewa *</label>
-                            <input type="date" id="start-date" required>
-                        </div>
-                        <div class="field-group">
-                            <label for="end-date">Tanggal Selesai Sewa *</label>
-                            <input type="date" id="end-date" required>
-                        </div>
-                    </div>
-
-                    <div class="field-group">
-                        <label for="pickup-select">Lokasi Pengambilan di Bali *</label>
-                        <select id="pickup-select" required>
-                            <option value="">Memuat lokasi pengambilan...</option>
-                        </select>
-                    </div>
-
-                    <div class="form-grid-2">
-                        <div class="field-group">
-                            <label for="customer-name">Username / Nama Pembeli *</label>
-                            <input type="text" id="customer-name" minlength="2" maxlength="100" value="{{ buyer_username }}" placeholder="Nama sesuai KTP / Paspor" required>
-                        </div>
-                        <div class="field-group">
-                            <label for="customer-phone">No. Telepon / WhatsApp *</label>
-                            <input type="tel" id="customer-phone" minlength="8" maxlength="25" value="{{ buyer_phone }}" placeholder="081234567890" required>
-                        </div>
-                    </div>
-
-                    <div class="field-group">
-                        <label for="customer-email">Email Aktif *</label>
-                        <input type="email" id="customer-email" maxlength="120" value="{{ buyer_email }}" placeholder="nama@email.com" required>
-                    </div>
-
-                    <div class="field-group">
-                        <label for="booking-notes">Catatan Tambahan (Opsional)</label>
-                        <textarea id="booking-notes" rows="2" maxlength="300" placeholder="Contoh: Minta 2 helm ukuran M &amp; L, tambah jas hujan, atau jam pengantaran..."></textarea>
-                    </div>
-
-                    <div class="summary-box">
-                        <div class="summary-row">
-                            <span>Tarif Harian</span>
-                            <strong id="calc-daily-rate">Rp 0</strong>
-                        </div>
-                        <div class="summary-row">
-                            <span>Durasi Sewa</span>
-                            <strong id="calc-duration">0 hari</strong>
-                        </div>
-                        <div class="summary-row summary-total">
-                            <span>Estimasi Total Biaya</span>
-                            <span id="calc-total-cost">Rp 0</span>
-                        </div>
-                    </div>
-
-                    <button type="submit" id="submit-booking-btn" class="btn-primary">Ajukan Pemesanan Sekarang</button>
-                </form>
-            </article>
-
-            <article class="panel">
-                <div class="panel-header">
-                    <div>
-                        <h2>Lacak &amp; Riwayat Penyewaan</h2>
-                        <p class="panel-sub">Cari menggunakan kode booking (BR-...), nama, atau email Anda.</p>
-                    </div>
-                    <button type="button" id="refresh-bookings-btn" class="btn-secondary">Muat Ulang</button>
-                </div>
-
-                <form id="booking-search-form" class="form-grid-2" style="margin-bottom: 1rem; align-items: end;">
-                    <div class="field-group">
-                        <label for="booking-search-input">Cari Kode Booking / Pelanggan</label>
-                        <input type="search" id="booking-search-input" maxlength="80" placeholder="BR-202612... atau email">
-                    </div>
-                    <div class="field-group">
-                        <label for="booking-status-filter">Filter Status</label>
-                        <div style="display:flex; gap:0.5rem;">
-                            <select id="booking-status-filter" style="flex:1;">
-                                <option value="">Semua Status</option>
-                                <option value="Menunggu">Menunggu</option>
-                                <option value="Dikonfirmasi">Dikonfirmasi</option>
-                                <option value="Berjalan">Berjalan</option>
-                                <option value="Selesai">Selesai</option>
-                                <option value="Dibatalkan">Dibatalkan</option>
-                            </select>
-                            <button type="submit" id="booking-search-btn" class="btn-primary">Cari</button>
-                        </div>
-                    </div>
-                </form>
-
                 <div id="edit-panel" class="edit-box hidden">
                     <div style="display:flex; justify-content:space-between; align-items:center;">
-                        <strong id="edit-target-title">Ubah Pesanan</strong>
+                        <strong id="edit-target-title">Ubah Jadwal Pesanan</strong>
                         <button type="button" id="edit-box-close" class="modal-close" aria-label="Tutup">&times;</button>
                     </div>
-                    <p style="font-size:0.83rem; color:var(--muted);">Perubahan jadwal atau unit akan masuk ke status <strong>Menunggu Konfirmasi Admin</strong> sebelum diterapkan.</p>
+                    <p style="font-size:0.83rem; color:var(--muted);">Perbarui unit motor, lokasi pengambilan, tanggal sewa, atau catatan Anda.</p>
                     <form id="edit-booking-form" class="form-stack">
                         <input type="hidden" id="edit-booking-code">
                         <div class="field-group">
@@ -202,7 +100,7 @@
                         </div>
                         <div id="edit-feedback" class="alert hidden" role="alert"></div>
                         <div class="btn-row">
-                            <button type="submit" class="btn-primary">Ajukan Perubahan</button>
+                            <button type="submit" class="btn-primary">Simpan Perubahan</button>
                         </div>
                     </form>
                 </div>
@@ -212,7 +110,7 @@
                         <strong id="cancel-target-title">Batalkan Pesanan</strong>
                         <button type="button" id="cancel-box-close" class="modal-close" aria-label="Tutup">&times;</button>
                     </div>
-                    <p style="font-size:0.83rem; color:var(--muted);">Masukkan email yang digunakan saat memesan untuk mengonfirmasi pembatalan.</p>
+                    <p style="font-size:0.83rem; color:var(--muted);">Konfirmasi pembatalan pesanan. Email pemesan telah terisi otomatis.</p>
                     <form id="cancel-booking-form" class="form-stack">
                         <input type="hidden" id="cancel-booking-code">
                         <div class="field-group">
@@ -230,26 +128,14 @@
                     </form>
                 </div>
 
-                <div class="table-wrap">
-                    <table>
-                        <thead>
-                            <tr>
-                                <th>Kode &amp; Tanggal</th>
-                                <th>Unit &amp; Lokasi</th>
-                                <th>Total</th>
-                                <th>Status &amp; Aksi</th>
-                            </tr>
-                        </thead>
-                        <tbody id="customer-bookings-tbody">
-                            <tr><td colspan="4" class="empty-state">Memuat daftar penyewaan...</td></tr>
-                        </tbody>
-                    </table>
+                <div id="orders-card-list" class="orders-card-list">
+                    <div class="panel empty-state">Memuat daftar pesanan Anda...</div>
                 </div>
-            </article>
-        </section>
+            </section>
+        </div>
     </main>
 
-    <script src="/static/js/session_actions.js?v=20261212-2"></script>
-    <script src="/static/js/pemesanan.js?v=20261212-2"></script>
+    <script src="/static/js/session_actions.js?v=20261213-1"></script>
+    <script src="/static/js/pemesanan.js?v=20261213-1"></script>
 </body>
 </html>

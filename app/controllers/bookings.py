@@ -118,10 +118,31 @@ async def booking_page(
     motor_id: Optional[int] = Query(default=None, ge=1),
     current_user: AuthUserResponse = Depends(require_buyer_page),
 ) -> HTMLResponse:
-    """Render the Booking & Rental page (Feature 12 — buyer only)."""
+    """Render the Buyer Orders History page ('Pemesanan Saya')."""
     return templates.TemplateResponse(
         request=request,
         name="pemesanan.html",
+        context={
+            "app_name": APP_NAME,
+            "app_version": APP_VERSION,
+            "preselected_motor_id": motor_id,
+            "buyer_username": current_user.full_name,
+            "buyer_email": current_user.email,
+            "buyer_phone": current_user.phone,
+        },
+    )
+
+
+@router.get("/sewa", response_class=HTMLResponse, include_in_schema=False)
+async def checkout_booking_page(
+    request: Request,
+    motor_id: Optional[int] = Query(default=None, ge=1),
+    current_user: AuthUserResponse = Depends(require_buyer_page),
+) -> HTMLResponse:
+    """Render the Checkout / New Booking form page (not shown in top navbar)."""
+    return templates.TemplateResponse(
+        request=request,
+        name="sewa_motor.html",
         context={
             "app_name": APP_NAME,
             "app_version": APP_VERSION,

@@ -32,3 +32,9 @@ PORT: int = int(os.getenv("APP_PORT", "8000"))
 DEFAULT_BUYER_USERNAME: str = "Krishna_KC"
 DEFAULT_BUYER_EMAIL: str = "krishna_kc@baliride.id"
 DEFAULT_BUYER_PHONE: str = "081234567891"
+
+# Uploaded motor images storage (served under /static/uploads/motors)
+MOTOR_UPLOAD_DIR: Path = BASE_DIR / "static" / "uploads" / "motors"
+MAX_MOTOR_IMAGES: int = 9
+MAX_IMAGE_SIZE_BYTES: int = 5 * 1024 * 1024  # 5 MB per image
+MAX_DESCRIPTION_WORDS: int = 500

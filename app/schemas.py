@@ -372,6 +372,58 @@ class BookingDeleteResponse(BaseModel):
     booking_code: str
 
 
+class ProfileUpdateRequest(BaseModel):
+    full_name: str = Field(..., min_length=2, max_length=100)
+    email: str = Field(..., min_length=5, max_length=120)
+    phone: str = Field(..., min_length=8, max_length=25)
+    new_password: Optional[str] = Field(default=None, max_length=128)
+
+    @field_validator("full_name")
+    @classmethod
+    def validate_full_name(cls, value: str) -> str:
+        cleaned = value.strip()
+        if len(cleaned) < 2:
+            raise ValueError("Nama minimal 2 karakter.")
+        return cleaned
+
+    @field_validator("email")
+    @classmethod
+    def validate_email(cls, value: str) -> str:
+        cleaned = value.strip().lower()
+        if not _EMAIL_RE.match(cleaned):
+            raise ValueError("Format email tidak valid.")
+        return cleaned
+
+    @field_validator("phone")
+    @classmethod
+    def validate_phone(cls, value: str) -> str:
+        cleaned = value.strip()
+        if not _PHONE_RE.match(cleaned):
+            raise ValueError("Format nomor telepon tidak valid.")
+        return cleaned
+
+    @field_validator("new_password")
+    @classmethod
+    def validate_new_password(cls, value: Optional[str]) -> Optional[str]:
+        if value is None or not value.strip():
+            return None
+        if len(value) < 8:
+            raise ValueError("Password baru minimal 8 karakter.")
+        return value
+
+
+class AccountDeleteRequest(BaseModel):
+    confirmation: str = Field(..., min_length=1, max_length=20)
+
+    @field_validator("confirmation")
+    @classmethod
+    def validate_confirmation(cls, value: str) -> str:
+        cleaned = value.strip().upper()
+        if cleaned != "HAPUS":
+            raise ValueError("Ketik HAPUS untuk mengonfirmasi penghapusan akun.")
+        return cleaned
+
+
 class BookingChangeSubmitResponse(BaseModel):
     message: str
     booking: BookingItem

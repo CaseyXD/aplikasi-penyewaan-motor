@@ -654,13 +654,382 @@ th {
     gap: 0.6rem;
 }
 
+/* --- Data Armada Motor (Admin Fleet Management) --- */
+.btn-secondary {
+    background: #fff;
+    color: var(--text);
+    border: 1px solid var(--border);
+    padding: 0.5rem 0.9rem;
+    border-radius: 8px;
+    font: inherit;
+    font-size: 0.86rem;
+    font-weight: 600;
+    cursor: pointer;
+    display: inline-flex;
+    align-items: center;
+}
+
+.btn-secondary:hover {
+    background: var(--bg);
+}
+
+.banner-error {
+    background: var(--danger-bg);
+    color: var(--danger-text);
+}
+
+.admin-tabs {
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: var(--radius);
+    display: flex;
+    overflow-x: auto;
+}
+
+.admin-tab {
+    background: transparent;
+    border: none;
+    border-bottom: 2px solid transparent;
+    padding: 0.85rem 1.25rem;
+    font: inherit;
+    font-size: 0.88rem;
+    font-weight: 600;
+    color: var(--muted);
+    cursor: pointer;
+    white-space: nowrap;
+}
+
+.admin-tab:hover { color: var(--primary-dark); }
+.admin-tab.active {
+    color: var(--primary-dark);
+    border-bottom-color: var(--primary);
+}
+
+.armada-filter-bar {
+    display: flex;
+    gap: 0.65rem;
+    flex-wrap: wrap;
+    align-items: center;
+}
+
+.armada-filter-bar input,
+.armada-filter-bar select {
+    padding: 0.5rem 0.75rem;
+    border: 1px solid var(--border);
+    border-radius: 8px;
+    font: inherit;
+    font-size: 0.86rem;
+    background: #fff;
+}
+
+.armada-filter-bar input {
+    flex: 1;
+    min-width: 220px;
+}
+
+.armada-cell {
+    display: flex;
+    align-items: flex-start;
+    gap: 0.75rem;
+}
+
+.armada-thumb {
+    width: 64px;
+    height: 64px;
+    border-radius: 8px;
+    object-fit: cover;
+    border: 1px solid var(--border);
+    flex-shrink: 0;
+}
+
+.armada-thumb-empty {
+    display: grid;
+    place-items: center;
+    background: var(--bg);
+    color: var(--muted);
+    font-size: 0.7rem;
+    font-weight: 600;
+}
+
+.armada-title {
+    font-weight: 700;
+    color: var(--text);
+}
+
+.armada-meta {
+    font-size: 0.78rem;
+    color: var(--muted);
+}
+
+.armada-desc-snip {
+    font-size: 0.78rem;
+    color: #475569;
+    margin-top: 0.2rem;
+}
+
+.status-select {
+    padding: 0.35rem 0.6rem;
+    border-radius: 999px;
+    border: 1px solid var(--border);
+    font: inherit;
+    font-size: 0.78rem;
+    font-weight: 600;
+    cursor: pointer;
+}
+
+.status-select-Tersedia { background: var(--ok-bg); color: var(--ok-text); border-color: #bbf7d0; }
+.status-select-Disewa { background: var(--info-bg); color: var(--info-text); border-color: #bfdbfe; }
+.status-select-Perawatan { background: var(--warn-bg); color: var(--warn-text); border-color: #fde68a; }
+
+.armada-actions {
+    display: flex;
+    flex-direction: column;
+    gap: 0.35rem;
+    align-items: flex-start;
+}
+
+.btn-link-edit {
+    color: var(--primary-dark);
+    font-weight: 600;
+    font-size: 0.85rem;
+    text-decoration: none;
+}
+
+.btn-link-edit:hover { text-decoration: underline; }
+
+.btn-link-delete {
+    background: transparent;
+    border: none;
+    color: var(--danger-text);
+    font: inherit;
+    font-size: 0.85rem;
+    font-weight: 600;
+    cursor: pointer;
+    padding: 0;
+}
+
+.btn-link-delete:hover { text-decoration: underline; }
+
+/* Editor Form (/admin/armada/tambah & /edit) */
+.editor-grid {
+    display: grid;
+    grid-template-columns: 1fr 310px;
+    gap: 1.25rem;
+    align-items: start;
+}
+
+.editor-main {
+    display: flex;
+    flex-direction: column;
+    gap: 1rem;
+}
+
+.editor-main .panel h2 {
+    font-size: 1.05rem;
+    margin-bottom: 1rem;
+    padding-bottom: 0.65rem;
+    border-bottom: 1px solid var(--border);
+}
+
+.form-row-grid {
+    display: grid;
+    grid-template-columns: 170px 1fr;
+    gap: 1rem;
+    align-items: start;
+    margin-bottom: 0.9rem;
+}
+
+.form-row-label {
+    text-align: right;
+    font-size: 0.86rem;
+    font-weight: 600;
+    color: var(--text);
+    padding-top: 0.45rem;
+}
+
+.req { color: #dc2626; }
+.opt-label { font-weight: 400; color: var(--muted); font-size: 0.78rem; }
+
+.form-row-grid input,
+.form-row-grid select,
+.form-row-grid textarea {
+    width: 100%;
+    padding: 0.55rem 0.75rem;
+    border: 1px solid var(--border);
+    border-radius: 8px;
+    font: inherit;
+    font-size: 0.9rem;
+    background: #fff;
+}
+
+.word-counter {
+    text-align: right;
+    font-size: 0.78rem;
+    color: var(--muted);
+    margin-top: 0.3rem;
+}
+
+.word-counter.word-over {
+    color: #dc2626;
+    font-weight: 700;
+}
+
+.upload-grid {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0.6rem;
+    margin-bottom: 0.6rem;
+}
+
+.upload-tile {
+    position: relative;
+    width: 86px;
+    height: 86px;
+    border-radius: 8px;
+    overflow: hidden;
+    border: 1px solid var(--border);
+}
+
+.upload-tile img {
+    width: 100%;
+    height: 100%;
+    object-fit: cover;
+}
+
+.cover-tag {
+    position: absolute;
+    bottom: 0;
+    left: 0;
+    right: 0;
+    background: rgba(15, 23, 42, 0.78);
+    color: #fff;
+    font-size: 0.68rem;
+    text-align: center;
+    padding: 0.1rem 0;
+}
+
+.tile-remove {
+    position: absolute;
+    top: 3px;
+    right: 3px;
+    width: 20px;
+    height: 20px;
+    border-radius: 50%;
+    background: rgba(15, 23, 42, 0.75);
+    color: #fff;
+    border: none;
+    font-size: 0.85rem;
+    line-height: 1;
+    cursor: pointer;
+}
+
+.upload-controls {
+    display: flex;
+    align-items: center;
+    gap: 0.75rem;
+    flex-wrap: wrap;
+}
+
+.upload-btn {
+    border-style: dashed;
+    border-color: var(--primary);
+    color: var(--primary-dark);
+}
+
+.field-hint {
+    font-size: 0.78rem;
+    color: var(--muted);
+}
+
+.editor-submit-bar {
+    display: flex;
+    justify-content: flex-end;
+    gap: 0.75rem;
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: var(--radius);
+    padding: 1rem 1.25rem;
+}
+
+.preview-card {
+    position: sticky;
+    top: 1.25rem;
+    display: flex;
+    flex-direction: column;
+    gap: 0.55rem;
+}
+
+.preview-card h3 {
+    font-size: 0.95rem;
+    padding-bottom: 0.5rem;
+    border-bottom: 1px solid var(--border);
+}
+
+.preview-image-box {
+    width: 100%;
+    aspect-ratio: 4 / 3;
+    border-radius: 8px;
+    background: var(--bg);
+    border: 1px solid var(--border);
+    overflow: hidden;
+    display: grid;
+    place-items: center;
+    color: var(--muted);
+    font-size: 0.82rem;
+}
+
+.preview-image-box img {
+    width: 100%;
+    height: 100%;
+    object-fit: cover;
+}
+
+.preview-price {
+    font-size: 1.15rem;
+    font-weight: 700;
+    color: var(--primary-dark);
+}
+
+.preview-title {
+    font-size: 0.98rem;
+    font-weight: 700;
+}
+
+.preview-meta {
+    display: flex;
+    align-items: center;
+    gap: 0.5rem;
+}
+
+.preview-section-title {
+    font-size: 0.76rem;
+    text-transform: uppercase;
+    letter-spacing: 0.05em;
+    color: var(--muted);
+    margin-top: 0.35rem;
+    font-weight: 700;
+}
+
+.preview-text {
+    font-size: 0.82rem;
+    color: #334155;
+    white-space: pre-wrap;
+    word-break: break-word;
+    max-height: 140px;
+    overflow-y: auto;
+}
+
 @media (max-width: 1024px) {
     .app-shell { grid-template-columns: 1fr; }
     .kpi-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
     .split-grid { grid-template-columns: 1fr; }
+    .editor-grid { grid-template-columns: 1fr; }
+    .preview-card { position: static; }
 }
 
 @media (max-width: 600px) {
     .kpi-grid { grid-template-columns: 1fr; }
     .security-list { grid-template-columns: 1fr; }
+    .form-row-grid { grid-template-columns: 1fr; gap: 0.35rem; }
+    .form-row-label { text-align: left; }
 }

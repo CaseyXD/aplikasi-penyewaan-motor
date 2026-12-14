@@ -43,11 +43,22 @@ CREATE TABLE IF NOT EXISTS motors (
     transmission TEXT NOT NULL CHECK (transmission IN ('Automatic', 'Manual')),
     daily_rate INTEGER NOT NULL CHECK (daily_rate > 0),
     status TEXT NOT NULL DEFAULT 'Tersedia' CHECK (status IN ('Tersedia', 'Disewa', 'Perawatan')),
-    specs_summary TEXT NOT NULL,
+    specs_summary TEXT NOT NULL DEFAULT '',
+    description TEXT NOT NULL DEFAULT '',
     created_at TEXT NOT NULL DEFAULT (datetime('now')),
     updated_at TEXT NOT NULL DEFAULT (datetime('now')),
     FOREIGN KEY (category_id) REFERENCES motor_categories(id) ON UPDATE CASCADE ON DELETE RESTRICT
 );
+
+CREATE TABLE IF NOT EXISTS motor_images (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    motor_id INTEGER NOT NULL,
+    image_url TEXT NOT NULL,
+    sort_order INTEGER NOT NULL DEFAULT 0,
+    created_at TEXT NOT NULL DEFAULT (datetime('now')),
+    FOREIGN KEY (motor_id) REFERENCES motors(id) ON UPDATE CASCADE ON DELETE CASCADE
+);
+CREATE INDEX IF NOT EXISTS idx_motor_images_motor ON motor_images(motor_id);
 
 CREATE TABLE IF NOT EXISTS pickup_locations (
     id INTEGER PRIMARY KEY AUTOINCREMENT,
@@ -140,6 +151,14 @@ def init_db(db_path: Path = DB_PATH) -> None:
     """Create 3NF tables and seed placeholder data if the database is empty."""
     with get_write_connection(db_path) as conn:
         conn.executescript(SCHEMA_SQL)
+
+        # Safe idempotent migration for existing databases missing motors.description
+        motor_cols = {
+            row["name"]
+            for row in conn.execute("PRAGMA table_info(motors)").fetchall()
+        }
+        if "description" not in motor_cols:
+            conn.execute("ALTER TABLE motors ADD COLUMN description TEXT NOT NULL DEFAULT ''")
 
         buyer_exists = conn.execute(
             "SELECT 1 FROM users WHERE LOWER(email) = LOWER(?)",

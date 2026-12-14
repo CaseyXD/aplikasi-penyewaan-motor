@@ -52,7 +52,7 @@
             params.set("start_date", el.startDate.value);
             params.set("end_date", el.endDate.value);
         }
-        return "/pemesanan?" + params.toString();
+        return "/sewa?" + params.toString();
     }
 
     function createSpecChip(text) {

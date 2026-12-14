@@ -37,12 +37,24 @@ def test_catalog_and_booking_pages_render_with_security_headers():
         assert cat_res.headers.get("X-Frame-Options") == "DENY"
         assert "Content-Security-Policy" in cat_res.headers
 
-        book_res = client.get("/pemesanan", params={"motor_id": 2})
+        book_res = client.get("/pemesanan")
         assert book_res.status_code == 200
-        assert "Pemesanan &amp; Penyewaan Motor" in book_res.text
-        assert 'data-preselected-motor="2"' in book_res.text
+        assert "Pemesanan Saya" in book_res.text
+        assert "orders-card-list" in book_res.text
         assert "/admin/dashboard" not in book_res.text
         assert book_res.headers.get("X-Frame-Options") == "DENY"
+
+        checkout_res = client.get("/sewa", params={"motor_id": 2})
+        assert checkout_res.status_code == 200
+        assert "Konfirmasi &amp; Formulir Sewa Motor" in checkout_res.text
+        assert 'data-preselected-motor="2"' in checkout_res.text
+        assert "/admin/dashboard" not in checkout_res.text
+
+        profile_res = client.get("/profil")
+        assert profile_res.status_code == 200
+        assert "Profil Saya" in profile_res.text
+        assert "Krishna_KC" in profile_res.text
+        assert "/admin/dashboard" not in profile_res.text
 
 
 def test_catalog_search_filters_and_date_availability():

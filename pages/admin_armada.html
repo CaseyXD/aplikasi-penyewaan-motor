@@ -1,0 +1,114 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Data Armada Motor — {{ app_name }}</title>
+    <link rel="stylesheet" href="/static/css/admin.css?v=20261213-1">
+</head>
+<body>
+    <div class="app-shell">
+        <aside class="sidebar">
+            <div class="brand">
+                <div class="brand-mark">BR</div>
+                <div>
+                    <div class="brand-title">BaliRide</div>
+                    <div class="brand-sub">Panel Pengelola Rental</div>
+                </div>
+            </div>
+
+            <nav class="nav-menu" aria-label="Navigasi Admin">
+                <div class="nav-section-label">Menu Utama</div>
+                <a href="/admin/dashboard" class="nav-item">
+                    <span>Dashboard</span>
+                </a>
+
+                <div class="nav-section-label">Operasional Admin</div>
+                <a href="/admin/armada" class="nav-item active">
+                    <span>Data Armada Motor</span>
+                </a>
+                <button type="button" class="nav-item nav-planned" data-title="Manajemen Pesanan" data-desc="Halaman verifikasi pesanan dan pembaruan status penyewaan sedang dalam tahap pengembangan.">
+                    <span>Daftar Pesanan</span>
+                </button>
+                <button type="button" class="nav-item nav-planned" data-title="Autentikasi & Hak Akses" data-desc="Halaman manajemen akun pengelola dan pelanggan sedang dalam tahap pengembangan.">
+                    <span>Pengguna &amp; Akses</span>
+                </button>
+
+                <div class="nav-section-label">Sistem</div>
+                <a href="/docs" target="_blank" rel="noopener noreferrer" class="nav-item">
+                    <span>Dokumentasi API</span>
+                </a>
+                <button type="button" id="logout-btn" class="nav-item nav-logout">
+                    <span>Keluar (Logout)</span>
+                </button>
+            </nav>
+
+            <div class="sidebar-footer">
+                <div class="gantt-pill">{{ admin_name }}</div>
+                <div class="version-text">Admin • {{ admin_email }}</div>
+            </div>
+        </aside>
+
+        <main class="main-content">
+            <header class="topbar">
+                <div>
+                    <h1>Data Armada Motor</h1>
+                    <p class="subtitle">Kelola katalog unit motor, foto (maks. 9), harga sewa harian, deskripsi, dan ketersediaan.</p>
+                </div>
+                <div class="topbar-actions">
+                    <a href="/admin/armada/tambah" class="btn-primary" style="text-decoration:none;">+ Tambah Armada Baru</a>
+                </div>
+            </header>
+
+            <div id="fleet-feedback" class="banner hidden" role="status">
+                <span id="fleet-feedback-text"></span>
+                <button type="button" id="fleet-feedback-close" class="banner-close" aria-label="Tutup">&times;</button>
+            </div>
+
+            <div class="admin-tabs" role="tablist" aria-label="Filter Status Armada">
+                <button type="button" class="admin-tab active" data-status="">Semua (<span id="cnt-all">0</span>)</button>
+                <button type="button" class="admin-tab" data-status="Tersedia">Tersedia (<span id="cnt-Tersedia">0</span>)</button>
+                <button type="button" class="admin-tab" data-status="Disewa">Disewa (<span id="cnt-Disewa">0</span>)</button>
+                <button type="button" class="admin-tab" data-status="Perawatan">Perawatan (<span id="cnt-Perawatan">0</span>)</button>
+            </div>
+
+            <section class="panel">
+                <form id="armada-filter-form" class="armada-filter-bar">
+                    <input type="search" id="armada-search" maxlength="80" placeholder="Cari nama motor, merek, plat nomor, atau deskripsi...">
+                    <select id="armada-category">
+                        <option value="">Semua Kategori</option>
+                    </select>
+                    <select id="armada-sort">
+                        <option value="newest">Terbaru Ditambahkan</option>
+                        <option value="name_asc">Nama (A - Z)</option>
+                        <option value="price_asc">Harga Termurah</option>
+                        <option value="price_desc">Harga Termahal</option>
+                    </select>
+                    <button type="submit" class="btn-primary">Terapkan</button>
+                    <button type="button" id="armada-reset-btn" class="btn-secondary">Atur ulang</button>
+                </form>
+
+                <div class="table-wrap" style="margin-top: 1rem;">
+                    <table>
+                        <thead>
+                            <tr>
+                                <th>Armada</th>
+                                <th>Harga / Hari</th>
+                                <th>Ketersediaan</th>
+                                <th>Foto</th>
+                                <th>Aksi</th>
+                            </tr>
+                        </thead>
+                        <tbody id="armada-tbody">
+                            <tr><td colspan="5" class="empty-cell">Memuat daftar armada...</td></tr>
+                        </tbody>
+                    </table>
+                </div>
+            </section>
+        </main>
+    </div>
+
+    <script src="/static/js/session_actions.js?v=20261213-1"></script>
+    <script src="/static/js/admin_armada.js?v=20261213-1"></script>
+</body>
+</html>
