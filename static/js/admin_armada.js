@@ -85,7 +85,10 @@
     }
 
     async function deleteMotor(motor) {
-        const ok = window.confirm("Hapus armada '" + motor.model + "' (" + motor.plate_number + ") dari database?");
+        const name = motor.model + " (" + motor.plate_number + ")";
+        const ok = window.confirm(document.documentElement.lang === "en"
+            ? "Delete " + name + " from the fleet?"
+            : "Hapus armada " + name + " dari database?");
         if (!ok) return;
 
         try {

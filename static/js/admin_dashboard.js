@@ -470,6 +470,13 @@
             span.className = "pill pill-" + b.status;
             span.textContent = statusLabel;
             statusTd.appendChild(span);
+            if (b.account_document_status) {
+                const doc = document.createElement(b.document_id ? "a" : "small");
+                doc.textContent = "Dokumen: " + b.account_document_status;
+                if (b.document_id) doc.href = "/admin/dokumen#doc-" + b.document_id;
+                doc.className = "ride-doc-link";
+                statusTd.appendChild(doc);
+            }
 
             tr.append(
                 createCell(b.booking_code),

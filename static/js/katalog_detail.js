@@ -32,12 +32,24 @@
         description: document.getElementById("detail-description"),
     };
 
+    const viewer = document.getElementById("gallery-viewer");
+    el.galleryMain.addEventListener("click", () => {
+        const current = el.galleryMain.querySelector("img");
+        if (!current) return;
+        const full = viewer.querySelector("img");
+        full.src = current.src;
+        full.alt = current.alt;
+        viewer.showModal();
+    });
+    viewer.addEventListener("click", () => viewer.close());
+
     function setMainImage(src, altText) {
+        el.galleryMain.disabled = !src;
         el.galleryMain.replaceChildren();
         if (!src) {
             const empty = document.createElement("div");
             empty.className = "gallery-empty";
-            empty.textContent = catalogText("Foto armada belum tersedia");
+            empty.textContent = "Foto armada belum tersedia";
             el.galleryMain.appendChild(empty);
             return;
         }
@@ -92,7 +104,7 @@
             const row = document.createElement("div");
             row.className = "detail-spec-item";
             const dt = document.createElement("dt");
-            dt.textContent = catalogText(label);
+            dt.textContent = label;
             const dd = document.createElement("dd");
             dd.textContent = val;
             row.append(dt, dd);
@@ -121,10 +133,10 @@
             // Hero info
             el.brandBadge.textContent = m.brand && m.brand !== "-" ? m.brand : "BaliRide";
             el.title.textContent = fullName;
-            el.statusPill.textContent = catalogText(m.status);
+            el.statusPill.textContent = m.status;
             el.statusPill.className = "pill pill-" + m.status;
-            el.plate.textContent = catalogText("Plat ") + m.plate_number;
-            el.year.textContent = catalogText("Tahun ") + m.year;
+            el.plate.textContent = "Plat " + m.plate_number;
+            el.year.textContent = "Tahun " + m.year;
             el.price.textContent = idrFormatter.format(m.daily_rate);
             el.category.textContent = m.category_name;
             el.transmission.textContent = m.transmission;
@@ -133,14 +145,14 @@
             // Booked ranges
             el.bookedRanges.replaceChildren();
             if (!m.booked_ranges || !m.booked_ranges.length) {
-                el.bookedRanges.textContent = catalogText("Belum ada jadwal terpesan (siap disewa).");
+                el.bookedRanges.textContent = "Belum ada jadwal terpesan (siap disewa).";
             } else {
                 const list = document.createElement("div");
                 list.className = "detail-schedule-chips";
                 m.booked_ranges.forEach((rng) => {
                     const chip = document.createElement("span");
                     chip.className = "pill pill-" + rng.status;
-                    chip.textContent = rng.start_date + catalogText(" s/d ") + rng.end_date + " (" + catalogText(rng.status) + ")";
+                    chip.textContent = rng.start_date + " s/d " + rng.end_date + " (" + rng.status + ")";
                     list.appendChild(chip);
                 });
                 el.bookedRanges.appendChild(list);
@@ -156,7 +168,7 @@
             }
 
             if (m.status === "Perawatan") {
-                el.rentBtn.textContent = catalogText("Sedang Perawatan");
+                el.rentBtn.textContent = "Sedang Perawatan";
                 el.rentBtn.className = "btn-disabled btn-cta-lg";
                 el.rentBtn.removeAttribute("href");
             } else {
@@ -166,6 +178,9 @@
             // Gallery, Specs, Description
             renderGallery(m.images || [], fullName);
             renderSpecGrid(m);
+            const english = document.getElementById("detail-description-en");
+            english.hidden = !m.description_en;
+            english.textContent = m.description_en || "";
             el.description.textContent = (m.description && m.description.trim())
                 ? m.description
                 : document.documentElement.lang === "en" ? (m.specs_summary || fullName)

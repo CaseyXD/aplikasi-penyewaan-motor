@@ -1,0 +1,12 @@
+<form id="portrait-editor" enctype="multipart/form-data" method="post" action="/api/v1/avatars">
+    <label class="picture-select">Pilih foto<input type="file" name="image" accept="image/png,image/jpeg,image/webp" required></label>
+    <small>JPG, PNG, WebP · Maks. 5 MB<br>Foto dipotong persegi dari tengah.</small>
+    <label id="share-portrait" hidden><input type="checkbox" name="share" value="true"> Siapkan salinan foto demo untuk Git</label>
+    <small id="share-info" hidden>Foto ini dapat dilihat siapa pun yang memiliki akses ke repositori setelah di-commit dan di-push.</small>
+    <div class="picture-actions">
+        <button type="submit" class="btn-primary" disabled>Simpan foto</button>
+        <button type="button" id="undo-portrait" hidden>Batal</button>
+    </div>
+    <button type="button" id="remove-portrait" hidden>Hapus foto lokal</button>
+    <small id="portrait-status" role="status"></small>
+</form>

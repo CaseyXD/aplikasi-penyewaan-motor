@@ -161,6 +161,7 @@ async def list_motors(
             m.status,
             m.specs_summary,
             m.description,
+            COALESCE(m.description_en, '') AS description_en,
             (
                 SELECT mi.image_url
                 FROM motor_images mi
@@ -271,7 +272,8 @@ async def get_motor_detail(motor_id: int) -> MotorDetailResponse:
                 m.daily_rate,
                 m.status,
                 m.specs_summary,
-                m.description
+                m.description,
+                COALESCE(m.description_en, '') AS description_en
             FROM motors m
             INNER JOIN motor_categories mc ON m.category_id = mc.id
             WHERE m.id = ?

@@ -151,6 +151,8 @@ async def get_admin_dashboard_data(
                 b.booking_code,
                 u.full_name AS customer_name,
                 u.phone AS customer_phone,
+                d.id AS document_id,
+                COALESCE(d.status, 'Belum diajukan') AS account_document_status,
                 (m.brand || ' ' || m.model) AS motor_name,
                 m.plate_number,
                 m.status AS motor_status,
@@ -163,6 +165,7 @@ async def get_admin_dashboard_data(
                 b.created_at
             FROM bookings b
             INNER JOIN users u ON b.user_id = u.id
+            LEFT JOIN rental_documents d ON d.customer = b.user_id
             INNER JOIN motors m ON b.motor_id = m.id
             INNER JOIN pickup_locations pl ON b.pickup_location_id = pl.id
             WHERE 1 = 1

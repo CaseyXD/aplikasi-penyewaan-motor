@@ -1,0 +1,27 @@
+<aside id="ride-panel" hidden aria-labelledby="ride-title" data-admin="{{ '1' if desk else '0' }}">
+    <header>
+        <button type="button" id="ride-back" hidden aria-label="Kembali ke percakapan">←</button>
+        <span id="ride-peer" hidden></span>
+        <strong id="ride-title">Chat</strong>
+        <button type="button" id="ride-close" aria-label="Tutup">×</button>
+    </header>
+    <div id="ride-alerts" hidden>
+        <button type="button" id="ride-read">Tandai notifikasi dibaca</button>
+        <div id="ride-notices"></div>
+    </div>
+    <div id="ride-list" hidden>
+        <input type="search" id="ride-search" placeholder="Cari nama pembeli" aria-label="Cari nama pembeli">
+        <div id="ride-threads"></div>
+    </div>
+    <div id="ride-room" hidden>
+        <div id="ride-about" hidden></div>
+        <div id="ride-log" role="log" aria-label="Pesan"></div>
+        <form id="ride-send">
+            <input id="ride-body" required maxlength="1500" placeholder="Tulis pesan…" aria-label="Tulis pesan" autocomplete="off">
+            <button>Kirim</button>
+        </form>
+    </div>
+    <p id="ride-error" role="alert" hidden></p>
+</aside>
+<script src="/static/js/avatars.js"></script>
+<script src="/static/js/portal.js"></script>

@@ -1,0 +1,692 @@
+{
+  "DK 4120 AB": {
+    "brand": "Honda",
+    "model": "Vario 160 ABS",
+    "photos": [
+      {
+        "url": "/static/fleet/01/01.png",
+        "type": "image/png",
+        "source": "https://cdn.honda.com.vn/motorbike-versions/Image360/October2024/1729588421/2.png",
+        "sha256": "e3ed58cef35d0db6f83cac24915b95ddfff0f2c6df40618f6a04dc422d16ffa6"
+      },
+      {
+        "url": "/static/fleet/01/02.png",
+        "type": "image/png",
+        "source": "https://cdn.honda.com.vn/motorbike-versions/Image360/October2024/1729588421/1.png",
+        "sha256": "e12c9e61117a92b24a7365dbab2984f218f8bac802cace8c332bcaa227121337"
+      },
+      {
+        "url": "/static/fleet/01/03.png",
+        "type": "image/png",
+        "source": "https://cdn.honda.com.vn/motorbike-versions/Image360/October2024/1729588421/7.png",
+        "sha256": "45d79e761afabc6b3839e29585693a2603492e0c30f0efa984e5b34e1d146870"
+      }
+    ]
+  },
+  "DK 5589 CD": {
+    "brand": "Honda",
+    "model": "Scoopy Prestige",
+    "photos": [
+      {
+        "url": "/static/fleet/02/01.jpg",
+        "type": "image/jpeg",
+        "source": "https://imgcdn.oto.com/large/gallery/exterior/73/985/honda-scoopy-esp-right-side-viewfull-image-310118.jpg",
+        "sha256": "8157cf00a9479fbf9282989d7f51d821517daf185ec2cacab035b1b25d210ddd"
+      },
+      {
+        "url": "/static/fleet/02/02.jpg",
+        "type": "image/jpeg",
+        "source": "https://imgcdn.oto.com/large/gallery/exterior/73/985/honda-scoopy-esp-slant-rear-view-full-image-213739.jpg",
+        "sha256": "b41d8267dc0f18246fbb693a55aac61de891c95285ae95ee8b26e755df4d0c40"
+      },
+      {
+        "url": "/static/fleet/02/03.jpg",
+        "type": "image/jpeg",
+        "source": "https://imgcdn.oto.com/large/gallery/color/73/985/honda-scoopy-esp-color-867903.jpg",
+        "sha256": "620276efd9848267a41f617e56d31c916aa93793cc7ab03e7d508f7c38179022"
+      }
+    ]
+  },
+  "DK 2091 EF": {
+    "brand": "Yamaha",
+    "model": "NMAX 155 Connected",
+    "photos": [
+      {
+        "url": "/static/fleet/03/01.png",
+        "type": "image/png",
+        "source": "https://www.yamaha-motor.co.id/uploads/products/img360/all-new-nmax155-connected/10.png",
+        "sha256": "215b037c1518e541b2e9768e9b259f162fe2628eecbb94b4a14468efc937861f"
+      },
+      {
+        "url": "/static/fleet/03/02.png",
+        "type": "image/png",
+        "source": "https://www.yamaha-motor.co.id/uploads/products/img360/all-new-nmax155-connected/5.png",
+        "sha256": "c59b596e1085ea7c0710429bcf0f628019217bf4e8021e05b1f94e78c2c5db8a"
+      },
+      {
+        "url": "/static/fleet/03/03.png",
+        "type": "image/png",
+        "source": "https://www.yamaha-motor.co.id/uploads/products/img360/all-new-nmax155-connected/23.png",
+        "sha256": "659996a9e007e8bd9af22cfaf643a60a21692dabf592f0ef5733b7edaf18822e"
+      }
+    ]
+  },
+  "DK 7734 GH": {
+    "brand": "Yamaha",
+    "model": "XMAX 250",
+    "photos": [
+      {
+        "url": "/static/fleet/04/01.webp",
+        "type": "image/webp",
+        "source": "https://otorider.com/images/800x450_yamaha-xmax-20234627.webp",
+        "sha256": "12dace44ca3e34d72ad0a76e917d245931bb453047dfd8ab94203ae99fffe49a"
+      },
+      {
+        "url": "/static/fleet/04/02.webp",
+        "type": "image/webp",
+        "source": "https://otorider.com/images/800x450_yamaha-xmax-20233443.webp",
+        "sha256": "ba6d5bc61ddca6d48c07448c04eb1da8527e0bf6b1228806b3662a1744fd974c"
+      },
+      {
+        "url": "/static/fleet/04/03.webp",
+        "type": "image/webp",
+        "source": "https://otorider.com/images/800x450_yamaha-xmax-20234943.webp",
+        "sha256": "d04357d71c16ebc95ab2437d2c22e70bad32ef8e4cc566f5c96bd9dab7c78c71"
+      }
+    ]
+  },
+  "DK 3318 IJ": {
+    "brand": "Vespa",
+    "model": "Sprint 150 i-get",
+    "photos": [
+      {
+        "url": "/static/fleet/05/01.jpg",
+        "type": "image/jpeg",
+        "source": "https://imgcdn.oto.com/large/gallery/exterior/87/1114/vespa-sprint-right-side-viewfull-image-307541.jpg",
+        "sha256": "29c0d4f2e3978fd8708d7b85f1923e5d13fa1117497f7965e29c73f40484e852"
+      },
+      {
+        "url": "/static/fleet/05/02.jpg",
+        "type": "image/jpeg",
+        "source": "https://imgcdn.oto.com/large/gallery/exterior/87/1114/vespa-sprint-slant-front-view-full-image-819066.jpg",
+        "sha256": "c88aeb1c119c12017e97cf709e5effff1d90f9ce944ae619361e663293204700"
+      },
+      {
+        "url": "/static/fleet/05/03.jpg",
+        "type": "image/jpeg",
+        "source": "https://imgcdn.oto.com/large/gallery/exterior/87/1114/vespa-sprint-slant-rear-view-full-image-587842.jpg",
+        "sha256": "bc863be938326093055fc543e960fbedb571ac3c06d044bc246ce7d2f7d1781a"
+      }
+    ]
+  },
+  "DK 6102 KL": {
+    "brand": "Honda",
+    "model": "PCX 160",
+    "photos": [
+      {
+        "url": "/static/fleet/06/01.jpg",
+        "type": "image/jpeg",
+        "source": "https://ironbike.id/wp-content/uploads/2026/06/SHS03099_resized-1-768x1152.jpg",
+        "sha256": "1232bc145d8902c1eb9d05178dad23d4b695542ee7c9f50d6fdebed03b528a95"
+      },
+      {
+        "url": "/static/fleet/06/02.webp",
+        "type": "image/webp",
+        "source": "https://ironbike.id/wp-content/uploads/2026/10/honda-pcx-160-white-main-photo.webp",
+        "sha256": "ae207c4821d6141326102e62df8399e6188ca1887c89133ecb5a5cdd2330c686"
+      },
+      {
+        "url": "/static/fleet/06/03.jpg",
+        "type": "image/jpeg",
+        "source": "https://ironbike.id/wp-content/uploads/2026/06/SHS03082_resized-1-768x1152.jpg",
+        "sha256": "0a6589094cb0558a1e93b848f5abac017686fc0aacf1bfdf13a84d6057124136"
+      }
+    ]
+  },
+  "DK 8845 MN": {
+    "brand": "Honda",
+    "model": "CRF 150L",
+    "photos": [
+      {
+        "url": "/static/fleet/07/01.jpg",
+        "type": "image/jpeg",
+        "source": "https://imgcdn.oto.com/large/gallery/exterior/73/1263/honda-crf-150l-right-side-viewfull-image-966547.jpg",
+        "sha256": "4e4c61dc796bf554989dcd4672db854f30b2cbaa5faa5622be5c17867f8498d7"
+      },
+      {
+        "url": "/static/fleet/07/02.jpg",
+        "type": "image/jpeg",
+        "source": "https://imgcdn.oto.com/large/gallery/exterior/73/1263/honda-crf-150l-slant-rear-view-full-image-401876.jpg",
+        "sha256": "43ec8ebeb307b33f2f28e4af75cdb0189d5430a838283e40e91bfe086bba7fc9"
+      },
+      {
+        "url": "/static/fleet/07/03.jpg",
+        "type": "image/jpeg",
+        "source": "https://imgcdn.oto.com/large/gallery/exterior/73/1263/honda-crf-150l-slant-back-side-view-right-111051.jpg",
+        "sha256": "ee16787ffcdcd27637457963158b716c9cb8b84b8be250d852fa3ea0537f7e17"
+      }
+    ]
+  },
+  "DK 9901 OP": {
+    "brand": "Honda",
+    "model": "Beat Street",
+    "photos": [
+      {
+        "url": "/static/fleet/08/01.webp",
+        "type": "image/webp",
+        "source": "https://otorider.com/images/800x450_beat_street_2024_vd4m.webp",
+        "sha256": "220d2d87146ebdc0cb7799e246db7634ca4615bcb65cff67a19ed857227e5888"
+      },
+      {
+        "url": "/static/fleet/08/02.jpg",
+        "type": "image/jpeg",
+        "source": "https://imgcdn.oto.com/large/gallery/exterior/73/2269/honda-beat-street-esp-slant-front-view-full-image-110382.jpg",
+        "sha256": "7b1e87266eac3c218d4a38caea543832e6b6b1ffc41b0f2d474fd895672b3382"
+      },
+      {
+        "url": "/static/fleet/08/03.jpg",
+        "type": "image/jpeg",
+        "source": "https://imgcdn.oto.com/large/gallery/exterior/73/2269/honda-beat-street-esp-slant-back-side-view-right-905345.jpg",
+        "sha256": "69240011f3dfb82a24526aab86180f8776454f9cd1f1d46f5a0127d8f5239fce"
+      }
+    ]
+  },
+  "DK 4821 QR": {
+    "brand": "Honda",
+    "model": "Stylo 160 ABS",
+    "photos": [
+      {
+        "url": "/static/fleet/09/01.jpg",
+        "type": "image/jpeg",
+        "source": "https://cdn.aripitstop.com/2024/02/stylo-warna-hijau-18.jpg",
+        "sha256": "201383ed8c4fa115c9539656d2f19cb6528250b77b7629c23d8c081827e5e50b"
+      },
+      {
+        "url": "/static/fleet/09/02.jpg",
+        "type": "image/jpeg",
+        "source": "https://cdn.aripitstop.com/2024/02/stylo-warna-hijau-4.jpg",
+        "sha256": "e2989afa700aada42456c52736fb98d1913d3268fdd25fe01110b81d8c6d886c"
+      },
+      {
+        "url": "/static/fleet/09/03.jpg",
+        "type": "image/jpeg",
+        "source": "https://cdn.aripitstop.com/2024/02/stylo-warna-hijau-14.jpg",
+        "sha256": "962a6d0d4d54a5825d79a23d5f9550fde77d4325b5a645f78124a94a0023bba5"
+      }
+    ]
+  },
+  "DK 6390 ST": {
+    "brand": "Yamaha",
+    "model": "Fazzio Hybrid-Connected",
+    "photos": [
+      {
+        "url": "/static/fleet/10/01.jpg",
+        "type": "image/jpeg",
+        "source": "https://imgcdn.oto.com/large/gallery/exterior/84/2527/yamaha-fazzio-right-side-viewfull-image-473925.jpg",
+        "sha256": "8799cf02bbc9593bd79a70e1d3ea717a3319bc2fd20fb149daea6fa79ad0ea5f"
+      },
+      {
+        "url": "/static/fleet/10/02.jpg",
+        "type": "image/jpeg",
+        "source": "https://imgcdn.oto.com/large/gallery/exterior/84/2527/yamaha-fazzio-slant-front-view-full-image-105747.jpg",
+        "sha256": "61f2525f79ea94b0665098581f26b7f1661d03c3619c9c3c0049a3c2db3235f4"
+      },
+      {
+        "url": "/static/fleet/10/03.jpg",
+        "type": "image/jpeg",
+        "source": "https://imgcdn.oto.com/large/gallery/exterior/84/2527/yamaha-fazzio-slant-rear-view-full-image-227962.jpg",
+        "sha256": "4bd2edfbd45c2df589cf2ddfc62dfe8a1e181fa306eecd222807272beb1fd1c0"
+      }
+    ]
+  },
+  "DK 2714 UV": {
+    "brand": "Yamaha",
+    "model": "Grand Filano Hybrid",
+    "photos": [
+      {
+        "url": "/static/fleet/11/01.jpg",
+        "type": "image/jpeg",
+        "source": "https://imgcdn.oto.com/large/gallery/exterior/84/2720/yamaha-grand-filano-hybrid-connected-left-side-view-full-image-202274.jpg",
+        "sha256": "7a60c5253687fadfd3f1e0fbbe2cd3fa516fd138eb3df7b39e896bfc7e063bf2"
+      },
+      {
+        "url": "/static/fleet/11/02.jpg",
+        "type": "image/jpeg",
+        "source": "https://imgcdn.oto.com/large/gallery/exterior/84/2720/yamaha-grand-filano-hybrid-connected-slant-front-view-full-image-247658.jpg",
+        "sha256": "f77e0ea5f5629f2daffb2881cefe0c659860c4985d4dc17a4f93453ff0bb47ee"
+      },
+      {
+        "url": "/static/fleet/11/03.jpg",
+        "type": "image/jpeg",
+        "source": "https://imgcdn.oto.com/large/gallery/exterior/84/2720/yamaha-grand-filano-hybrid-connected-back-side-view-500371.jpg",
+        "sha256": "e0162a6b221bee6a694a1f149b35f79bca053fbf82c757de4c524ea0706249f1"
+      }
+    ]
+  },
+  "DK 5109 WX": {
+    "brand": "Yamaha",
+    "model": "NMAX Turbo",
+    "photos": [
+      {
+        "url": "/static/fleet/12/01.jpg",
+        "type": "image/jpeg",
+        "source": "https://imgcdn.oto.com/large/gallery/exterior/84/2967/yamaha-nmax-turbo-right-side-viewfull-image-331101.jpg",
+        "sha256": "b1194c5482fb5a9d83ef251312ce515916c2d543f82e9ccee2ae6b9364f90a40"
+      },
+      {
+        "url": "/static/fleet/12/02.jpg",
+        "type": "image/jpeg",
+        "source": "https://imgcdn.oto.com/large/gallery/exterior/84/2967/yamaha-nmax-turbo-slant-front-view-full-image-753515.jpg",
+        "sha256": "81d40107ccb4143814901adfb4be9646d1a4c88c0021cc6d273544b4e44bf1a5"
+      },
+      {
+        "url": "/static/fleet/12/03.jpg",
+        "type": "image/jpeg",
+        "source": "https://imgcdn.oto.com/large/gallery/exterior/84/2967/yamaha-nmax-turbo-slant-back-side-view-right-264351.jpg",
+        "sha256": "20930f5c0c31d6d775802b89c53e1a476733b1be6c2ffb4dc3c5c5c00fa76be0"
+      }
+    ]
+  },
+  "DK 3942 YZ": {
+    "brand": "Honda",
+    "model": "Vario 125 CBS-ISS",
+    "photos": [
+      {
+        "url": "/static/fleet/13/01.jpg",
+        "type": "image/jpeg",
+        "source": "https://imgcdn.oto.com/large/gallery/exterior/73/987/honda-vario-125-esp-right-side-viewfull-image-193970.jpg",
+        "sha256": "884ed90b397f20ed844e18ddb4dc83999ff6b1f6ea87cdc4a9e67bbb5f9be98e"
+      },
+      {
+        "url": "/static/fleet/13/02.jpg",
+        "type": "image/jpeg",
+        "source": "https://imgcdn.oto.com/large/gallery/exterior/73/987/honda-vario-125-esp-slant-front-view-full-image-858175.jpg",
+        "sha256": "9241dc1c82a348179c057c455f9a2331f590eed402d696b1aaebe24fb06b0012"
+      },
+      {
+        "url": "/static/fleet/13/03.jpg",
+        "type": "image/jpeg",
+        "source": "https://imgcdn.oto.com/large/gallery/exterior/73/987/honda-vario-125-esp-slant-back-side-view-right-796287.jpg",
+        "sha256": "f712dfe608cfcf68fa5be3df9e8509aaf66cc78fc8a177cf0cfcde7cafd40b8f"
+      }
+    ]
+  },
+  "DK 7285 AA": {
+    "brand": "Honda",
+    "model": "ADV 160 ABS",
+    "photos": [
+      {
+        "url": "/static/fleet/14/01.webp",
+        "type": "image/webp",
+        "source": "https://otorider.com/images/800x450_new_honda_adv160_roadsync_2025_fmah.webp",
+        "sha256": "4c551b2e935256195896f411ce1d099d99958753d70b64aca228bef794785e2a"
+      },
+      {
+        "url": "/static/fleet/14/02.webp",
+        "type": "image/webp",
+        "source": "https://otorider.com/images/800x450_new_honda_adv160_roadsync_2025_weon.webp",
+        "sha256": "ee6288e0943c1e80d5915a7f283967d15b78b7914e88b3ce48c9406627e00693"
+      },
+      {
+        "url": "/static/fleet/14/03.webp",
+        "type": "image/webp",
+        "source": "https://otorider.com/images/800x450_new_honda_adv160_roadsync_2025_z88y.webp",
+        "sha256": "6dc787c16108054a39568ec03dd133d13a14d0b5ab34b4316e50ff3ea0b4b0da"
+      }
+    ]
+  },
+  "DK 8412 BB": {
+    "brand": "Honda",
+    "model": "PCX 160 ABS",
+    "photos": [
+      {
+        "url": "/static/fleet/15/01.webp",
+        "type": "image/webp",
+        "source": "https://ironbike.id/wp-content/uploads/2026/10/honda-pcx-160-black-main-photo.webp",
+        "sha256": "4b5cf5c4ebe3262bdb33667e187e70bcddc33e947f22389251dd64a0496f819e"
+      },
+      {
+        "url": "/static/fleet/15/02.webp",
+        "type": "image/webp",
+        "source": "https://ironbike.id/wp-content/uploads/2026/06/images-12.webp",
+        "sha256": "dff252062ba0707cbdd3adbf94d45791b86a62a5dfb753859c6b2395a77a612a"
+      },
+      {
+        "url": "/static/fleet/15/03.webp",
+        "type": "image/webp",
+        "source": "https://ironbike.id/wp-content/uploads/2026/06/6064b0089db37_ori.webp",
+        "sha256": "6680d10e4708da8a676727b411265b7acc5658eec94bfd991df9d23ebf2bfb16"
+      }
+    ]
+  },
+  "DK 2956 CC": {
+    "brand": "Yamaha",
+    "model": "Lexi LX 155",
+    "photos": [
+      {
+        "url": "/static/fleet/16/01.png",
+        "type": "image/png",
+        "source": "https://www.yamaha-motor.co.id/uploads/products/img360/lexi-lx-155/10.png",
+        "sha256": "7c3e1112a8cf4a84c334e945b9b3aaf46ded8e3d711d42c46f6a91b3a5163c2e"
+      },
+      {
+        "url": "/static/fleet/16/02.png",
+        "type": "image/png",
+        "source": "https://www.yamaha-motor.co.id/uploads/products/img360/lexi-lx-155/5.png",
+        "sha256": "5f0ac4334b2e9e83ed6d8db7197207432057e489085dc2efd40c95a5db5f9198"
+      },
+      {
+        "url": "/static/fleet/16/03.png",
+        "type": "image/png",
+        "source": "https://www.yamaha-motor.co.id/uploads/products/img360/lexi-lx-155/23.png",
+        "sha256": "36bd77f8d5179bba0498a81ee787899c6f0d4df851736809d946ce3fba96d2cb"
+      }
+    ]
+  },
+  "DK 6043 DD": {
+    "brand": "Honda",
+    "model": "Genio CBS-ISS",
+    "photos": [
+      {
+        "url": "/static/fleet/17/01.jpg",
+        "type": "image/jpeg",
+        "source": "https://imgcdn.oto.com/large/gallery/exterior/73/2177/honda-genio-left-side-view-full-image-264454.jpg",
+        "sha256": "2b488b0557db9c5a90da1929ee6c8c8a86190ba6e4d8e2827cce1acf8e753171"
+      },
+      {
+        "url": "/static/fleet/17/02.jpg",
+        "type": "image/jpeg",
+        "source": "https://imgcdn.oto.com/large/gallery/exterior/73/2177/honda-genio-slant-front-view-full-image-217147.jpg",
+        "sha256": "64b60dc5d81f725c450d924b69bbf33046dd5f9b066d14de807436a3ad674aaf"
+      },
+      {
+        "url": "/static/fleet/17/03.jpg",
+        "type": "image/jpeg",
+        "source": "https://imgcdn.oto.com/large/gallery/exterior/73/2177/honda-genio-head-light-view-315715.jpg",
+        "sha256": "d13819247f441b88f82ddb02068cd3f0804a3de178b57fe8f70eecbe38daec98"
+      }
+    ]
+  },
+  "DK 9137 EE": {
+    "brand": "Yamaha",
+    "model": "Gear 125",
+    "photos": [
+      {
+        "url": "/static/fleet/18/01.webp",
+        "type": "image/webp",
+        "source": "https://otorider.com/images/800x450_yamaha-gear-12561.webp",
+        "sha256": "7b118a8d12de3dfac41f5d5881f10a11c61748e501ca70432d93e94a93ca28fd"
+      },
+      {
+        "url": "/static/fleet/18/02.webp",
+        "type": "image/webp",
+        "source": "https://otorider.com/images/800x450_yamaha-gear-1253280.webp",
+        "sha256": "9058456bc8211890531a50f4d983199985102ed9bf4967726f0f53a8fd18345d"
+      },
+      {
+        "url": "/static/fleet/18/03.webp",
+        "type": "image/webp",
+        "source": "https://otorider.com/images/800x450_yamaha-gear-1254665.webp",
+        "sha256": "e926f92a461b195e9ac95a08226c003a8342b73f153017a07cdd4425cdb1b86d"
+      }
+    ]
+  },
+  "DK 3578 FF": {
+    "brand": "Harley-Davidson",
+    "model": "Sportster 1200",
+    "photos": [
+      {
+        "url": "/static/fleet/19/01.jpg",
+        "type": "image/jpeg",
+        "source": "BaliRide motor_images #10",
+        "sha256": "da6907b725bc54a3ef83bff460e412a80938280b4d035738a064555357fe8590"
+      },
+      {
+        "url": "/static/fleet/19/02.jpg",
+        "type": "image/jpeg",
+        "source": "BaliRide motor_images #5",
+        "sha256": "a65f3829d1943a6432b181832bb4610b34d4899dd103ef70b4839e9215a64c23"
+      },
+      {
+        "url": "/static/fleet/19/03.jpg",
+        "type": "image/jpeg",
+        "source": "BaliRide motor_images #7",
+        "sha256": "751e739f6fea0cfe7189932941b20f94e0855234ce129f4d5300bde0c6b76508"
+      },
+      {
+        "url": "/static/fleet/19/04.jpg",
+        "type": "image/jpeg",
+        "source": "BaliRide motor_images #9",
+        "sha256": "1c2066fc6c19ba26c29adb01003ce03259ff0a0302f93048411bbc64f76be419"
+      },
+      {
+        "url": "/static/fleet/19/05.jpg",
+        "type": "image/jpeg",
+        "source": "BaliRide motor_images #6",
+        "sha256": "34dd014846af771d060c2e339ad6e03debddecf4b8e372270e702c8e231b3f8d"
+      },
+      {
+        "url": "/static/fleet/19/06.jpg",
+        "type": "image/jpeg",
+        "source": "BaliRide motor_images #8",
+        "sha256": "512b9c1b9c148c8cd524bbc33d6a669d02c6c60d535055413a273fb75c94232f"
+      }
+    ]
+  },
+  "DK 4620 GG": {
+    "brand": "Suzuki",
+    "model": "Burgman Street 125EX",
+    "photos": [
+      {
+        "url": "/static/fleet/20/01.jpg",
+        "type": "image/jpeg",
+        "source": "https://www.globalsuzuki.com/motorcycle/smgs/products/360viewer/2024burgman-street-125ex/img/data/grade1/color1/19.jpg",
+        "sha256": "5b3a7202ea345f505165098b21d9dbcf9a2de4fed29ea8956f2459c1c2b6c0d7"
+      },
+      {
+        "url": "/static/fleet/20/02.jpg",
+        "type": "image/jpeg",
+        "source": "https://www.globalsuzuki.com/motorcycle/smgs/products/360viewer/2024burgman-street-125ex/img/data/grade1/color1/07.jpg",
+        "sha256": "6b3293b34a93f366a11f4dc52ffc3b451eee0d6dbbeb3df98b44c91ad1859290"
+      },
+      {
+        "url": "/static/fleet/20/03.jpg",
+        "type": "image/jpeg",
+        "source": "https://www.globalsuzuki.com/motorcycle/smgs/products/360viewer/2024burgman-street-125ex/img/data/grade1/color1/10.jpg",
+        "sha256": "840f60aa8bbb5ab1834a123eeffa19ceb59f56d66ad0b2c78a7bf095b494c08c"
+      }
+    ]
+  },
+  "DK 7891 HH": {
+    "brand": "Triumph",
+    "model": "Bonneville T100",
+    "photos": [
+      {
+        "url": "/static/fleet/21/01.jpg",
+        "type": "image/jpeg",
+        "source": "https://imgcdn.oto.com/large/gallery/exterior/93/1930/triumph-bonneville-t100-right-side-viewfull-image-767841.jpg",
+        "sha256": "21df5b1b6ffd9db44006c96a74a0a55a67e2d97ca080ba840fa7279ef9db9265"
+      },
+      {
+        "url": "/static/fleet/21/02.jpg",
+        "type": "image/jpeg",
+        "source": "https://imgcdn.oto.com/large/gallery/exterior/93/1930/triumph-bonneville-t100-slant-rear-view-full-image-228705.jpg",
+        "sha256": "128985357d5386cc86bdf6535df4b23bc199249f876f775396fb685761a269ed"
+      },
+      {
+        "url": "/static/fleet/21/03.jpg",
+        "type": "image/jpeg",
+        "source": "https://imgcdn.oto.com/large/gallery/exterior/93/1930/triumph-bonneville-t100-left-side-view-full-image-604719.jpg",
+        "sha256": "dc55980f62823a2719ebc07caa95a814e2d05687134efe531b1c4438153606d9"
+      }
+    ]
+  },
+  "DK 5234 JJ": {
+    "brand": "Honda",
+    "model": "CB150R StreetFire",
+    "photos": [
+      {
+        "url": "/static/fleet/22/01.jpg",
+        "type": "image/jpeg",
+        "source": "https://imgcdn.oto.com/large/gallery/exterior/73/990/honda-cb-150r-right-side-viewfull-image-920861.jpg",
+        "sha256": "8ad8d736b33c1606f8b0a24fb2f1f100ba7984537935990739b59646f75cdf53"
+      },
+      {
+        "url": "/static/fleet/22/02.jpg",
+        "type": "image/jpeg",
+        "source": "https://imgcdn.oto.com/large/gallery/exterior/73/990/honda-cb-150r-slant-front-view-full-image-915205.jpg",
+        "sha256": "a2a98c72d12ccc7678850c62c6c43f27cedfa576dcda79c66366feb98bd37d07"
+      },
+      {
+        "url": "/static/fleet/22/03.jpg",
+        "type": "image/jpeg",
+        "source": "https://imgcdn.oto.com/large/gallery/exterior/73/990/honda-cb-150r-left-side-view-full-image-975314.jpg",
+        "sha256": "0db8b05dec6f17d8a6100c70087741715d68a5af743948efa882a40ce91af59b"
+      }
+    ]
+  },
+  "DK 6719 KK": {
+    "brand": "Honda",
+    "model": "CB150X",
+    "photos": [
+      {
+        "url": "/static/fleet/23/01.jpg",
+        "type": "image/jpeg",
+        "source": "https://imgcdn.oto.com/large/gallery/exterior/73/2490/honda-cb150x-right-side-viewfull-image-322221.jpg",
+        "sha256": "2fd5f3bd183caebb8d3964372432f20bb194222e66eae7edbf873d1f53ac7e4e"
+      },
+      {
+        "url": "/static/fleet/23/02.jpg",
+        "type": "image/jpeg",
+        "source": "https://imgcdn.oto.com/large/gallery/exterior/73/2490/honda-cb150x-slant-rear-view-full-image-438392.jpg",
+        "sha256": "75319b5dd6edda46ef8043bcff6ae95d7377a9f9d6453dea32cd134ca1a1ae7c"
+      },
+      {
+        "url": "/static/fleet/23/03.jpg",
+        "type": "image/jpeg",
+        "source": "https://imgcdn.oto.com/large/gallery/exterior/73/2490/honda-cb150x-slant-back-side-view-right-713162.jpg",
+        "sha256": "fed32315a08b604a2fa1f8f7c609d2e73ae08030f94c7a6f3bb9d9c3319d7a08"
+      }
+    ]
+  },
+  "DK 8304 LL": {
+    "brand": "Yamaha",
+    "model": "XSR 155",
+    "photos": [
+      {
+        "url": "/static/fleet/24/01.jpg",
+        "type": "image/jpeg",
+        "source": "https://imgcdn.oto.com/large/gallery/exterior/84/2261/yamaha-xsr-155-right-side-viewfull-image-479861.jpg",
+        "sha256": "0fdd3258b695175a9ecc0a6c7679de94ca184d03765abaf90070d72d929ba548"
+      },
+      {
+        "url": "/static/fleet/24/02.jpg",
+        "type": "image/jpeg",
+        "source": "https://imgcdn.oto.com/large/gallery/exterior/84/2261/yamaha-xsr-155-slant-front-view-full-image-335945.jpg",
+        "sha256": "efc47a63b0bde4dae29e97e8354298bfee5a8b54b2c0e3c06825ebc2ccb40b44"
+      },
+      {
+        "url": "/static/fleet/24/03.jpg",
+        "type": "image/jpeg",
+        "source": "https://imgcdn.oto.com/large/gallery/exterior/84/2261/yamaha-xsr-155-left-side-view-full-image-202231.jpg",
+        "sha256": "a49342927e0040309e6024de1f32449f105cd2ea2a773f84e61a1ffa15126fc3"
+      }
+    ]
+  },
+  "DK 2168 MM": {
+    "brand": "Kawasaki",
+    "model": "W175 SE",
+    "photos": [
+      {
+        "url": "/static/fleet/25/01.jpg",
+        "type": "image/jpeg",
+        "source": "https://imgcdn.oto.com/large/gallery/exterior/88/1274/kawasaki-w-175-right-side-viewfull-image-333238.jpg",
+        "sha256": "6a3468c5d3c2a58a565061f622ecbab3339f1da8588db753a3da8d39e191ac0c"
+      },
+      {
+        "url": "/static/fleet/25/02.jpg",
+        "type": "image/jpeg",
+        "source": "https://imgcdn.oto.com/large/gallery/exterior/88/1274/kawasaki-w-175-head-light-view-428015.jpg",
+        "sha256": "ed9e084c47b45a426de98e4caf366d264005b47fa45cc005cab33cce09fd9beb"
+      },
+      {
+        "url": "/static/fleet/25/03.jpg",
+        "type": "image/jpeg",
+        "source": "https://imgcdn.oto.com/large/gallery/exterior/88/1274/kawasaki-w-175-rider-seat-view-804054.jpg",
+        "sha256": "ee374d24f714f404eee3f61585b4812ed7fa3207993f2d2282017199a31889e7"
+      }
+    ]
+  },
+  "DK 4950 NN": {
+    "brand": "Benelli",
+    "model": "Patagonian Eagle 250",
+    "photos": [
+      {
+        "url": "/static/fleet/26/01.webp",
+        "type": "image/webp",
+        "source": "https://otorider.com/images/800x450_benelli-patagonian-eagle-efi2387.webp",
+        "sha256": "b33f7445456f538b174ba574960e88ed46cf86d60434d7eab719c37f946eae6e"
+      },
+      {
+        "url": "/static/fleet/26/02.webp",
+        "type": "image/webp",
+        "source": "https://otorider.com/images/800x450_benelli-patagonian-eagle-efi1961.webp",
+        "sha256": "d5996fb47f9b66366e46550fbbfe478746b2853ccbe66350d773e219f5208c35"
+      },
+      {
+        "url": "/static/fleet/26/03.webp",
+        "type": "image/webp",
+        "source": "https://otorider.com/images/800x450_benelli-patagonian-eagle-efi4523.webp",
+        "sha256": "8a2cd8b8e3aad2afe6158fe6a266866f9fa2643fc4723b5e20285af3f612321d"
+      }
+    ]
+  },
+  "DK 3182 PP": {
+    "brand": "Royal Enfield",
+    "model": "Classic 350",
+    "photos": [
+      {
+        "url": "/static/fleet/27/01.jpg",
+        "type": "image/jpeg",
+        "source": "https://imgcdn.oto.com/large/gallery/exterior/100/1536/royal-enfield-classic-350-left-side-view-full-image-749296.jpg",
+        "sha256": "bb0a57ee3db4defacef33b048df34fa527d5f19fba529241d16aec78566cb72b"
+      },
+      {
+        "url": "/static/fleet/27/02.jpg",
+        "type": "image/jpeg",
+        "source": "https://imgcdn.oto.com/large/gallery/exterior/100/1536/royal-enfield-classic-350-back-side-view-222464.jpg",
+        "sha256": "e2d14dce7b278ae8e72fb47f798c9bcb63e6ab9069fdf899bc8a36f7503ede9a"
+      },
+      {
+        "url": "/static/fleet/27/03.jpg",
+        "type": "image/jpeg",
+        "source": "https://imgcdn.oto.com/large/gallery/exterior/100/1536/royal-enfield-classic-350-slant-back-side-view-right-892055.jpg",
+        "sha256": "e4372532732ec80b9ad95013b49e105ea61029e14ebceb3b552f66e1f69462dc"
+      }
+    ]
+  },
+  "DK 7406 QQ": {
+    "brand": "Honda",
+    "model": "Supra GTR 150",
+    "photos": [
+      {
+        "url": "/static/fleet/28/01.jpg",
+        "type": "image/jpeg",
+        "source": "https://cms-i.autodaily.vn/du-lieu/2020/01/29/honda-supra-gtr-2020-3.jpg",
+        "sha256": "4266350cd489676f39a56f63c8a4d3fa1e2cf3e15f0739fade6005a80d0955f0"
+      },
+      {
+        "url": "/static/fleet/28/02.jpg",
+        "type": "image/jpeg",
+        "source": "https://cms-i.autodaily.vn/du-lieu/2020/01/29/honda-supra-gtr-2020-20.jpg",
+        "sha256": "0a30e99f7578976cb6f259a4b9a5ebbe45d0d556089227023f19b59cff1f97fd"
+      },
+      {
+        "url": "/static/fleet/28/03.jpg",
+        "type": "image/jpeg",
+        "source": "http://cms-i.autodaily.vn/du-lieu/2020/01/29/honda-supra-gtr-2020-19.jpg",
+        "sha256": "2ed9f3c55cfbd800cdfa22de532e42537096c50d4c6363478de9e44d39806e5b"
+      }
+    ]
+  }
+}

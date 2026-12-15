@@ -4,7 +4,8 @@
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>Katalog &amp; Pencarian Motor — {{ app_name }}</title>
-    <link rel="stylesheet" href="/static/css/customer.css?v=20261214-3">
+    <link rel="stylesheet" href="/static/css/customer.css?v=20261215-4">
+    <link rel="stylesheet" href="/static/css/portal.css">
 </head>
 <body>
     <header class="topbar-nav">
@@ -19,6 +20,7 @@
             <nav class="nav-links" aria-label="Navigasi Pembeli">
                 <a href="/katalog" class="nav-link active">Katalog Motor</a>
                 <a href="/pemesanan" class="nav-link">Pemesanan Saya</a>
+                <a href="/dokumen" class="nav-link">Dokumen</a>
             </nav>
             <div style="display:flex; align-items:center; gap:0.65rem;">
                 <a href="/profil" class="buyer-pill" title="Buka Profil Saya">
@@ -28,10 +30,7 @@
                         <span class="buyer-role">Profil Saya</span>
                     </div>
                 </a>
-                <select id="catalog-language" class="nav-link" aria-label="Bahasa / Language">
-                    <option value="id">Indonesia</option>
-                    <option value="en">English</option>
-                </select>
+                {% include "portal_tools.html" %}
                 <button type="button" id="logout-btn" class="nav-link nav-link-outline" style="background:transparent; cursor:pointer;">Keluar</button>
             </div>
         </div>
@@ -171,7 +170,8 @@
 
             <div>
                 <h3 style="font-size: 0.92rem; margin-bottom: 0.25rem;">Deskripsi Motor</h3>
-                <p id="modal-description" class="motor-specs" style="white-space: pre-wrap;">-</p>
+                <p id="modal-description" lang="id" translate="no" class="motor-specs" style="white-space: pre-wrap;">-</p>
+                <p id="modal-description-en" lang="en" translate="no" class="motor-specs english-description" hidden></p>
             </div>
 
             <div>
@@ -191,8 +191,8 @@
         </div>
     </div>
 
-    <script src="/static/js/catalog_language.js"></script>
     <script src="/static/js/session_actions.js?v=20261214-3"></script>
     <script src="/static/js/katalog_motor.js?v=20261214-3"></script>
+    {% include "portal_panel.html" %}
 </body>
 </html>

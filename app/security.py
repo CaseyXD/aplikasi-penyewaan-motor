@@ -90,7 +90,7 @@ class SecurityHeadersMiddleware(BaseHTTPMiddleware):
             "default-src 'self'; "
             "script-src 'self'; "
             "style-src 'self' 'unsafe-inline'; "
-            "img-src 'self' data: blob:; "
+            "img-src 'self' data: blob: https://tile.openstreetmap.org; "
             "font-src 'self'; "
             "connect-src 'self'; "
             "frame-ancestors 'none'; "
@@ -105,7 +105,7 @@ class SecurityHeadersMiddleware(BaseHTTPMiddleware):
             request.url.path.startswith("/api/")
             or request.url.path.startswith("/admin")
             or request.url.path.startswith("/static/")
-            or request.url.path in ("/login", "/katalog", "/pemesanan", "/")
+            or request.url.path in ("/login", "/dokumen", "/katalog", "/pemesanan", "/")
         ):
             response.headers["Cache-Control"] = "no-store, no-cache, must-revalidate, max-age=0"
             response.headers["Pragma"] = "no-cache"

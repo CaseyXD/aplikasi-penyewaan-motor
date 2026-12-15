@@ -19,6 +19,7 @@
         price: document.getElementById("motor-price"),
         status: document.getElementById("motor-status"),
         description: document.getElementById("motor-description"),
+        english: document.getElementById("motor-description-en"),
         wordCounter: document.getElementById("word-counter"),
         year: document.getElementById("motor-year"),
         cc: document.getElementById("motor-cc"),
@@ -66,6 +67,7 @@
     function updatePreview() {
         const name = el.model.value.trim();
         const brand = el.brand.value.trim();
+        el.previewTitle.translate = !brand && !name;
         el.previewTitle.textContent = (brand ? brand + " " : "") + (name || "Nama Armada");
 
         const rate = Number(el.price.value || 0);
@@ -86,9 +88,11 @@
         el.previewSpecs.textContent = specParts.length ? specParts.join(" • ") : "Opsional";
 
         const desc = el.description.value.trim();
+        el.previewDesc.translate = !desc;
         el.previewDesc.textContent = desc || "Deskripsi akan tampil di sini...";
 
         const wc = countWords(el.description.value);
+        document.getElementById("word-counter-en").textContent = countWords(el.english.value) + "/" + MAX_WORDS + " kata";
         el.wordCounter.textContent = wc + "/" + MAX_WORDS + " kata";
         el.wordCounter.classList.toggle("word-over", wc > MAX_WORDS);
 
@@ -240,6 +244,7 @@
         el.price.value = String(body.daily_rate || "");
         el.status.value = body.status || "Tersedia";
         el.description.value = body.description || "";
+        el.english.value = body.description_en || "";
         el.year.value = body.year || "";
         el.cc.value = body.cc || "";
         el.transmission.value = body.transmission || "Automatic";
@@ -276,6 +281,7 @@
         fd.append("daily_rate", String(Number(el.price.value)));
         fd.append("status", el.status.value);
         fd.append("description", el.description.value.trim());
+        fd.append("description_en", el.english.value.trim());
         fd.append("brand", el.brand.value.trim());
         fd.append("plate_number", el.plate.value.trim());
         if (el.category.value) fd.append("category_id", el.category.value);
@@ -308,7 +314,7 @@
         }
     });
 
-    [el.model, el.brand, el.price, el.status, el.category, el.description, el.year, el.cc, el.transmission, el.specs]
+    [el.model, el.brand, el.price, el.status, el.category, el.description, el.english, el.year, el.cc, el.transmission, el.specs]
         .forEach((input) => {
             input.addEventListener("input", updatePreview);
             input.addEventListener("change", updatePreview);

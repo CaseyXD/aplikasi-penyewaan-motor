@@ -63,6 +63,14 @@ def test_catalog_search_filters_and_date_availability():
     with TestClient(app) as client:
         _login_buyer(client)
 
+        fleet = client.get("/api/v1/motors").json()["items"]
+        assert len(fleet) >= 28
+        for motor in fleet:
+            assert motor["description_en"] and motor["description_en"] != motor["description"]
+        detail = client.get("/api/v1/motors/19").json()
+        assert "collector condition" in detail["description_en"]
+        assert "kondisi kolektor" in detail["description"]
+
         filters_res = client.get("/api/v1/motors/filters")
         assert filters_res.status_code == 200
         filters_data = filters_res.json()
@@ -410,11 +418,12 @@ def test_fleet_crud_catalog_and_upload_validation():
         motor_id = created.json()["motor"]["id"]
         endpoint = f"{url}/{motor_id}"
         assert client.put(endpoint, data=dict(fields, category_id=999999)).status_code == 404
-        fields.update(daily_rate=123457, status="Perawatan")
+        fields.update(daily_rate=123457, status="Perawatan", description_en="English listing")
         assert client.put(endpoint, data=fields).status_code == 200
         _login_buyer(client)
         data = client.get("/api/v1/motors?min_rate=123457&max_rate=123457").json()
         assert any(m["id"] == motor_id and m["status"] == "Perawatan" for m in data["items"])
+        assert client.get(f"/api/v1/motors/{motor_id}").json()["description_en"] == "English listing"
         detail = client.get(f"/katalog/{motor_id}").text
         assert "Persyaratan Sewa" in detail and "catalog-language" in detail
         _login_admin(client)

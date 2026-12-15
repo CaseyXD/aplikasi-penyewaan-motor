@@ -1,66 +1,168 @@
-﻿"use strict";
+"use strict";
 
-const catalogText = (() => {
+// The two portals share one preference. Translate labels without modifying API values.
+(() => {
     const picker = document.getElementById("catalog-language");
     const key = "baliride.language";
-    picker.value = localStorage.getItem(key) === "en" ? "en" : "id";
-    picker.addEventListener("change", () => {
-        localStorage.setItem(key, picker.value);
-        location.reload();
-    });
-    if (picker.value === "id") return text => text;
+    const original = new WeakMap();
+    const attrs = ["placeholder", "title", "aria-label", "alt"];
+    const skip = [
+        "script", "style", "textarea", "[translate=no]", "#catalog-language", ".leaflet-pane",
+        ".buyer-name", ".portal-user-name", ".profile-avatar-name", "#desk-name", ".gantt-pill",
+        ".buyer-avatar", ".portal-user-avatar", ".profile-big-avatar", ".chat-portrait",
+        ".order-item-title", ".motor-title", "#detail-title", "#detail-description",
+        ".armada-title", ".armada-desc-snip", "#modal-description", ".desk-profile:not(.ride-tools a)", "#hub-choice", "#card-email"
+    ].join(",");
+    const label = text => englishLabels.get(text) ?? text;
+    const patterns = [
+        [/^\[Pesanan Baru\] Pesanan Baru Menunggu Konfirmasi /, "[New booking] Awaiting confirmation "],
+        [/^\[Pembatalan\] Pembatalan Pesanan oleh Pembeli /, "[Cancellation] Customer cancelled booking "],
+        [/^\[Ubah Jadwal\] Permintaan Ubah Jadwal \/ Pesanan /, "[Change] Booking change requested "],
+        [/^Pembeli (.+?) memesan (.+)$/, "Customer $1 booked $2"],
+        [/^Pembeli (.+?) membatalkan pesanan (.+)$/, "Customer $1 cancelled booking $2"],
+        [/^Pembeli (.+?) mengajukan perubahan pada (.+)$/, "Customer $1 requested a change to $2"],
+        [/^Maks\. Rp (.+) \/ hari$/, "Max. Rp $1 / day"],
+        [/^Memuat.*\.\.\.$/, "Loading..."],
+        [/^Pencarian untuk "(.*)"$/, 'Search results for "$1"'],
+        [/^(\d+) unit ditemukan \((\d+) tersedia\)$/, "$1 results ($2 available)"],
+        [/^Plat(:?) (.+) • Tahun (\d+)$/, "Plate$1 $2 • Year $3"],
+        [/^Plat(:?) /, "Plate$1 "],
+        [/^Tahun (\d+)$/, "Year $1"],
+        [/^Menunggu konfirmasi: (\d+)$/, "Pending confirmation: $1"],
+        [/^Pelanggan terdaftar: (\d+)$/, "Registered customers: $1"],
+        [/^Dari total (\d+) unit motor$/, "Out of $1 motorcycles"],
+        [/^(\d+) Belum Dibaca$/, "$1 unread"],
+        [/^(Chat|Notifikasi), (\d+) belum dibaca$/, (_, name, n) => label(name) + ", " + n + " unread"],
+        [/^(\d+) Tersedia \/ (\d+) Disewa \/ (\d+) Perawatan$/, "$1 available / $2 rented / $3 under maintenance"],
+        [/^(\d+\/\d+) kata$/, "$1 words"],
+        [/^\(maks\. (\d+)\)$/, "(max. $1)"],
+        [/^Lengkapi informasi utama .*?maks\. (\d+) kata\) serta foto hingga (\d+) gambar\.$/,
+            "Enter the name, price, status and description (up to $1 words) and add up to $2 photos."],
+        [/^KTP Indonesia · /, "Indonesian ID (KTP) · "],
+        [/^ID luar negeri · /, "Foreign ID · "],
+        [/^Catatan admin —/, "Admin note —"],
+        [/^KTP & SIM C berstatus (.*)$/, (_, status) => "KTP and SIM C: " + label(status)],
+        [/^Menunggu persetujuan perubahan jadwal: /, "Awaiting approval of schedule change: "],
+        [/^(Batalkan Pesanan|Ubah Jadwal Pesanan|Mulai sewa) (BR-.+)$/,
+            (_, action, code) => (action === "Mulai sewa" ? "Start rental" : label(action)) + " " + code],
+        [/^(Konfirmasi Penyewaan|Tolak Pesanan|Setujui Perubahan Jadwal|Tolak Perubahan Jadwal|Selesaikan Penyewaan) \((.+)\)$/,
+            (_, action, code) => label(action) + " (" + code + ")"],
+        [/^Status pesanan akan dikembalikan ke status sebelum pengajuan perubahan \((.+)\)\.$/,
+            (_, status) => "The previous booking status will be restored (" + label(status) + ")."],
+        [/^Sewa (BR-\S+) - (\S+) (.*)$/, (_, code, status, dates) => "Rental " + code + " - " + label(status) + " " + dates],
+        [/^Sewa (BR-\S+) berakhir (besok|hari ini) \((.+)\)\. Siapkan pengembalian motor\.$/,
+            (_, code, day, date) => "Rental " + code + " ends " + (day === "besok" ? "tomorrow" : "today") + " (" + date + "). Please return the motorcycle on time."],
+        [/^Dokumen (.+) siap diperiksa\.$/, "Documents for $1 are ready for review."],
+        [/^Waktu: (.+) • Sudah dibaca$/, "Time: $1 • Read"],
+        [/^Waktu: (.+) • PERLU PERHATIAN$/, "Time: $1 • NEEDS ATTENTION"],
+        [/^Kode Booking (.+) sudah terbayar\. Anda dapat melihat ringkasan akhir\.$/, "Booking $1 has been paid. You can view the summary."],
+        [/^Buka aplikasi Mobile Banking atau ATM sesuai channel \((.*)\)\.$/, "Open your mobile banking app or use an ATM ($1)."],
+        [/^Masukkan nomor Virtual Account (.*)\.$/, "Enter virtual account number $1."],
+        [/^Pastikan nama merchant BaliRide dan nominal (.*) sudah sesuai, lalu konfirmasi PIN\.$/, "Check that the merchant is BaliRide and the amount is $1, then confirm with your PIN."],
+        [/^Periksa nominal (.*) lalu masukkan PIN untuk menyelesaikan pembayaran\.$/, "Check the amount ($1) and enter your PIN to pay."],
+        [/^Buka aplikasi (.+) di ponsel Anda\.$/, "Open $1 on your phone."],
+        [/^Pilih menu Bayar \/ Transfer ke Merchant BaliRide dengan kode referensi (.*)\.$/, "Select Pay / Transfer to BaliRide using reference $1."],
+        [/^Periksa nominal tagihan sebesar (.*)\.$/, "Check the amount due: $1."],
+        [/^Periksa kode transaksi (.*) dan total tagihan (.*)\.$/, "Verify transaction code $1 and the total of $2."],
+        [/^Tunjukkan kode booking (.+) beserta KTP & SIM C asli ke petugas Hub BaliRide\.$/, "Show booking code $1 and your original KTP and SIM C to the BaliRide staff."],
+        [/^Lakukan pembayaran sebesar (.+) secara tunai atau melalui mesin EDC\.$/, "Pay $1 in cash or by card."],
+    ];
 
-    document.documentElement.lang = "en";
-    const labels = new Map(Object.entries({
-        "Portal Pembeli • Sewa Motor Bali": "Customer portal • Bali motorcycle rentals",
-        "Katalog Motor": "Motorcycles", "Pemesanan Saya": "My bookings",
-        "Profil Saya": "My profile", "Keluar": "Sign out", "Cari": "Search",
-        "Filter Unit": "Filters", "Kategori": "Category", "Semua Kategori": "All categories",
-        "Transmisi": "Transmission", "Semua Transmisi": "All transmissions",
-        "Automatic (Matic)": "Automatic", "Tarif per Hari": "Daily rate",
-        "Semua Tarif": "Any maximum", "Status Ketersediaan": "Availability",
-        "Semua Status": "All statuses", "Tersedia": "Available", "Disewa": "Rented",
-        "Perawatan": "Maintenance", "Hanya yang tersedia": "Available only",
-        "Sembunyikan Filter": "Hide filters", "Tampilkan Filter": "Show filters",
-        "Katalog & Pencarian Armada Motor": "Find a motorcycle",
-        "Memuat daftar motor...": "Loading motorcycles...", "Atur": "Sort",
-        "Unggulan & Siap Sewa": "Featured & available",
-        "Harga: Termurah ke Termahal": "Price: low to high",
-        "Harga: Termahal ke Termurah": "Price: high to low",
-        "Kapasitas CC Terbesar": "Largest engine", "Tahun Terbaru": "Newest first",
-        "Memuat katalog motor...": "Loading catalog...", "Deskripsi Motor": "Description",
-        "Spesifikasi & Kelengkapan": "Specifications & equipment",
-        "Jadwal Sudah Terpesan": "Booked dates", "Tutup": "Close",
-        "Sewa Motor Ini": "Rent this motorcycle", "Kapasitas Mesin": "Engine size",
-        "Jadwal Terpesan": "Booked dates", "Spesifikasi Motor": "Specifications",
-        "Persyaratan Sewa": "Rental requirements",
-        "Siapkan KTP dan SIM C. Pilih lokasi pengambilan dan jadwal yang tersedia selama 1-60 hari. Biaya sewa dihitung dari tarif harian dikali durasi.":
-            "Have your ID (KTP) and motorcycle licence (SIM C) ready. Choose a pickup location and available dates for 1-60 days. The total is the daily rate multiplied by the number of days.",
-        "Merek": "Brand", "Nama Unit": "Model", "Plat Nomor": "Licence plate",
-        "Tahun": "Year", "Tahun Rilis": "Model year", "Kelengkapan / Spek": "Equipment / specs",
-        "Status Unit": "Availability", "Plat ": "Plate ", " • Tahun ": " • Year ",
-        "Tahun ": "Year ", " s/d ": " to ", "per hari": "per day", "/ hari": "/ day",
-        "Baca selengkapnya": "Read more", "Detail & Jadwal": "Details & dates",
-        "Dalam Perawatan": "Under maintenance", "Sedang Perawatan": "Under maintenance",
-        "Belum ada foto": "No photo yet", "Foto armada belum tersedia": "No photos yet",
-        "Belum ada jadwal terpesan (siap disewa).": "No bookings yet.",
-        "Belum ada jadwal terpesan aktif — bebas dipesan.": "No active bookings.",
-        "Menunggu": "Pending", "Dikonfirmasi": "Confirmed", "Berjalan": "In progress",
-        " unit ditemukan (": " results (", " tersedia)": " available)",
-        'Pencarian untuk "': 'Search results for "',
-        "Tidak ada motor yang sesuai dengan pencarian atau filter Anda.": "No motorcycles match your search or filters."
-    }));
-    const translate = text => labels.get(text) ?? text;
-    document.title = document.getElementById("filter-search") ? "Find a motorcycle | BaliRide" : "Motorcycle details | BaliRide";
-    const search = document.getElementById("filter-search");
-    if (search) search.placeholder = "Search by brand, model, category or licence plate";
-    // Only translate static labels. Preserve option values and customer-provided data.
-    for (const node of document.querySelectorAll("span, button, a, option, h1, h2, h3, dt, p, strong, .brand-sub, .empty-state")) {
-        if (node.childElementCount || node.closest(".buyer-name")) continue;
-        const text = node.textContent.trim();
-        if (labels.has(text)) node.textContent = translate(text);
-        if (text.startsWith("Maks. Rp")) node.textContent = text.replace("Maks.", "Max.").replace("hari", "day");
-        if (text.startsWith("Memuat")) node.textContent = "Loading...";
+    function translate(text) {
+        if (text.endsWith(" — Katalog BaliRide")) return text.replace("Katalog BaliRide", "BaliRide catalog");
+        if (text.endsWith(" — BaliRide Admin — Sistem Penyewaan Motor Bali")) {
+            const heading = text.split(" — ")[0];
+            return (englishLabels.get(heading + " —") || label(heading) + " —") + " BaliRide";
+        }
+        if (englishLabels.has(text)) return label(text);
+        if (!/[a-z]/i.test(text)) return text;
+        if (text.startsWith("Catatan: ")) return "Notes: " + text.slice(9);
+        for (const [pattern, replacement] of patterns) {
+            if (pattern.test(text)) {
+                text = text.replace(pattern, replacement);
+                break;
+            }
+        }
+        return text
+            .replace(/^([^:]+):(?: (.*))?$/, (_, name, value) => label(name) + ":" + (value ? " " + label(value) : ""))
+            .replace(/(\d{4}-\d\d-\d\d) s\/d /g, "$1 to ")
+            .replace(/(\d+) (hari|hr)\b/g, (_, n) => n + (n === "1" ? " day" : " days"))
+            .replace(/ \/ hari$/, " / day").replace(/\/hr \(/, "/day (")
+            .replace(/\((Menunggu Pembayaran|Lunas|Tersedia|Disewa|Perawatan|Dikonfirmasi|Berjalan|Menunggu)\)/g, (_, value) => "(" + label(value) + ")")
+            .replace(/ • Dokumen:$/, " • Documents:").replace(/ • Lunas$/, " • Paid")
+            .replace(/Menunggu konfirmasi admin\.$/, "Awaiting admin confirmation.")
+            .replace(/(^| • )(Skutik Harian|Bebek \/ Cub)(?= • |$)/g, (_, sep, category) => sep + label(category))
+            .replace(/ • Plat /, " • Plate ")
+            .replace(/ · Internasional\b/, " · International")
+            .replace(/ — Sistem Penyewaan Motor Bali$/, " — Bali motorcycle rentals");
     }
-    return translate;
+
+    function preference() {
+        try { return localStorage.getItem(key) === "en" ? "en" : "id"; }
+        catch { return "id"; }
+    }
+    let lang = preference();
+    function update(node, name, value) {
+        if (!value?.trim()) return;
+        const previous = original.get(node)?.[name];
+        const raw = previous?.rendered === value ? previous.raw : value;
+        const trimmed = raw.trim();
+        const rendered = lang === "en" ? raw.replace(trimmed, () => translate(trimmed)) : raw;
+        if (value === rendered) return;
+        if (!original.has(node)) original.set(node, {});
+        original.get(node)[name] = {raw, rendered};
+        if (name === "text") node.data = rendered;
+        else node.setAttribute(name, rendered);
+    }
+    function visit(node) {
+        if (node.nodeType === Node.TEXT_NODE) {
+            const parent = node.parentElement;
+            if (!parent || parent.matches(".motor-specs") || parent.closest(skip)) return;
+            if (parent.matches("option:not([value])")) parent.value = parent.textContent;
+            update(node, "text", node.data);
+        } else if (node.nodeType === Node.ELEMENT_NODE && !node.closest(skip)) {
+            for (const attr of attrs) update(node, attr, node.getAttribute(attr));
+            for (const child of node.childNodes) visit(child);
+        }
+    }
+    const observer = new MutationObserver(records => {
+        for (const record of records) {
+            if (record.type === "childList") {
+                for (const item of record.addedNodes) if (item.isConnected) visit(item);
+            } else if (record.type === "attributes") {
+                const attr = record.attributeName;
+                if (!record.target.closest(skip)) update(record.target, attr, record.target.getAttribute(attr));
+            } else visit(record.target);
+        }
+    });
+    function apply(code) {
+        observer.disconnect();
+        lang = code;
+        document.documentElement.lang = code;
+        picker.querySelector("i").className = "flag flag-" + code;
+        picker.querySelector("b").textContent = code.toUpperCase();
+        picker.title = code === "id" ? "Switch to English" : "Ganti ke Bahasa Indonesia";
+        picker.setAttribute("aria-label", picker.title);
+        visit(document.body);
+        const title = document.querySelector("title");
+        if (title) {
+            visit(title);
+            observer.observe(title, {childList:true, characterData:true, subtree:true});
+        }
+        observer.observe(document.body, {
+            childList: true, subtree: true, characterData: true, attributeFilter: attrs
+        });
+    }
+    picker.addEventListener("click", () => {
+        const next = lang === "en" ? "id" : "en";
+        try { localStorage.setItem(key, next); } catch { /* Session-only display when storage is blocked. */ }
+        apply(next);
+    });
+    function sync() {
+        const stored = preference();
+        if (stored !== lang) apply(stored);
+    }
+    window.addEventListener("storage", event => { if (event.key === key || event.key === null) sync(); });
+    window.addEventListener("pageshow", event => { if (event.persisted) sync(); });
+    apply(lang);
 })();

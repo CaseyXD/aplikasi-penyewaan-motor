@@ -1,0 +1,79 @@
+<!doctype html>
+<html lang="id">
+<head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <title>Dokumen sewa | BaliRide</title>
+    <link rel="stylesheet" href="/static/css/customer.css">
+    <link rel="stylesheet" href="/static/css/portal.css">
+</head>
+<body>
+<header class="topbar-nav">
+    <div class="topbar-inner">
+        <a href="/katalog" class="brand"><span class="brand-mark">BR</span><strong>BaliRide</strong></a>
+        <nav class="nav-links">
+            <a class="nav-link" href="/katalog">Katalog Motor</a>
+            <a class="nav-link" href="/pemesanan">Pemesanan Saya</a>
+            <a class="nav-link active" href="/dokumen">Dokumen</a>
+        </nav>
+        <div class="doc-tools">
+            <a class="nav-link desk-profile" href="/profil"><span data-avatar>BR</span>{{ buyer_username }}</a>
+            {% include "portal_tools.html" %}
+            <button type="button" id="logout-btn" class="nav-link nav-link-outline">Keluar</button>
+        </div>
+    </div>
+</header>
+<main class="doc-page">
+    <div class="doc-line"><h1>Dokumen sewa</h1><strong class="doc-status">{{ doc.status if doc else 'Belum diajukan' }}</strong></div>
+    <p>Admin memeriksa kelengkapan dokumen. Hasil pemeriksaan masuk ke notifikasi Anda.</p>
+    {% if doc %}
+    <section class="doc-card">
+        <b>{{ 'KTP Indonesia' if doc.kind == 'local' else 'ID luar negeri' }} · {{ doc.licence }}</b>
+        {% if doc.note %}<p>Catatan admin — <span translate="no">{{ doc.note }}</span></p>{% endif %}
+        <p>Pengajuan baru akan mengganti seluruh berkas sebelumnya.</p>
+    </section>
+    {% endif %}
+    <form class="doc-card doc-form" id="doc-upload" enctype="multipart/form-data" method="post" action="/api/v1/documents">
+        <div class="doc-line">
+            <h2>Identitas penyewa</h2>
+            <div class="doc-tools">
+                <button type="button" data-kind="local">Debug lokal</button>
+                <button type="button" data-kind="foreign">Debug asing</button>
+            </div>
+        </div>
+        <div class="doc-grid">
+            <label>Jenis ID
+                <select name="kind">
+                    <option value="local">KTP Indonesia</option>
+                    <option value="foreign" {% if doc and doc.kind == 'foreign' %}selected{% endif %}>ID luar negeri</option>
+                </select>
+            </label>
+            <label>Jenis izin mengemudi
+                <select name="licence">
+                    <option>SIM C</option>
+                    <option value="Internasional" {% if doc and doc.licence == 'Internasional' %}selected{% endif %}>Internasional</option>
+                </select>
+            </label>
+        </div>
+        <p>Gunakan foto JPG, PNG atau WebP maksimal 5 MB per foto. Untuk pengujian, gunakan dokumen simulasi.</p>
+        <div class="doc-grid">
+            <label><span id="identity-label">Foto KTP</span><input type="file" name="identity_photo" accept="image/jpeg,image/png,image/webp" required></label>
+            <label><span id="licence-label">Foto SIM C</span><input type="file" name="licence_photo" accept="image/jpeg,image/png,image/webp" required></label>
+        </div>
+        <div id="doc-local">
+            <label>Alamat rumah lengkap untuk penagihan
+                <textarea name="address" rows="3" minlength="15" maxlength="500" placeholder="Jalan, nomor rumah, desa/kelurahan, kecamatan, kota, provinsi dan kode pos">{{ doc.address if doc else '' }}</textarea>
+            </label>
+        </div>
+        <div id="doc-foreign" class="doc-grid" hidden>
+            <label>Foto paspor<input type="file" name="passport" accept="image/jpeg,image/png,image/webp"></label>
+            <label>Foto boarding pass<input type="file" name="boarding" accept="image/jpeg,image/png,image/webp"></label>
+        </div>
+        <p role="alert" hidden></p>
+        <button class="btn-primary" type="submit">{{ 'Kirim ulang' if doc else 'Ajukan validasi' }}</button>
+    </form>
+</main>
+<script src="/static/js/session_actions.js"></script>
+<script src="/static/js/documents.js"></script>
+{% include "portal_panel.html" %}
+</body></html>

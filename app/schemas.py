@@ -80,6 +80,8 @@ class BookingChangeRequestInfo(BaseModel):
 
 
 class RecentBookingItem(BaseModel):
+    document_id: Optional[int] = None
+    account_document_status: Optional[str] = None
     id: int
     booking_code: str
     customer_name: str
@@ -234,6 +236,7 @@ class MotorCatalogItem(BaseModel):
     status: MotorStatus
     specs_summary: str
     description: str = ""
+    description_en: str = ""
     cover_image: Optional[str] = None
     available_for_dates: bool = True
 
@@ -349,6 +352,9 @@ class BookingItem(BaseModel):
     pickup_location: str
     pickup_area: str
     pickup_address: str = ""
+    pickup_latitude: Optional[float] = None
+    pickup_longitude: Optional[float] = None
+    pickup_confirmed: bool = False
     start_date: str
     end_date: str
     duration_days: int

@@ -38,9 +38,9 @@
 
     function syncIdentityUI(user) {
         const initials = (user.full_name || "BR").slice(0, 2).toUpperCase();
-        el.navAvatar.textContent = initials;
-        el.sideAvatar.textContent = initials;
-        el.bigAvatar.textContent = initials;
+        for (const avatar of [el.navAvatar, el.sideAvatar, el.bigAvatar]) {
+            if (!avatar.querySelector("img")) avatar.textContent = initials;
+        }
         el.navUsername.textContent = user.full_name;
         el.sideUsername.textContent = user.full_name;
         el.cardUsername.textContent = user.full_name;

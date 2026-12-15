@@ -61,6 +61,9 @@ _BOOKING_SELECT = """
         pl.name AS pickup_location,
         pl.area AS pickup_area,
         pl.address AS pickup_address,
+        point.latitude AS pickup_latitude,
+        point.longitude AS pickup_longitude,
+        COALESCE(point.confirmed, 0) AS pickup_confirmed,
         b.start_date,
         b.end_date,
         b.duration_days,
@@ -80,6 +83,7 @@ _BOOKING_SELECT = """
     INNER JOIN motors m ON b.motor_id = m.id
     INNER JOIN motor_categories mc ON m.category_id = mc.id
     INNER JOIN pickup_locations pl ON b.pickup_location_id = pl.id
+    LEFT JOIN pickup_points point ON point.location_id = pl.id
 """
 
 

@@ -155,8 +155,11 @@
         payInfo.className = "order-item-notes";
         payInfo.textContent =
             "Pembayaran: " + (b.payment_channel || b.payment_method || "-") +
-            " (" + (b.payment_status || "Menunggu Pembayaran") + ") • Dokumen: " +
-            (b.document_status || "Valid");
+            " (" + (b.payment_status || "Menunggu Pembayaran") + ") • Dokumen: ";
+        const accountStatus = document.createElement("span");
+        accountStatus.className = "order-document";
+        accountStatus.textContent = document.getElementById("ride-panel")?.dataset.document || "Memuat...";
+        payInfo.appendChild(accountStatus);
         details.appendChild(payInfo);
 
         if (b.notes) {

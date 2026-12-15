@@ -2,6 +2,8 @@
 
 from __future__ import annotations
 
+import json
+import hashlib
 from pathlib import Path
 
 from app.config import (
@@ -152,6 +154,76 @@ CREATE TABLE IF NOT EXISTS booking_change_requests (
 );
 
 CREATE INDEX IF NOT EXISTS idx_motors_status ON motors(status);
+CREATE TABLE IF NOT EXISTS profile_photos (
+    user_id INTEGER PRIMARY KEY REFERENCES users(id) ON DELETE CASCADE,
+    jpeg BLOB NOT NULL,
+    version TEXT NOT NULL,
+    from_seed INTEGER NOT NULL DEFAULT 0
+);
+CREATE TABLE IF NOT EXISTS admin_profiles (
+    user_id INTEGER PRIMARY KEY REFERENCES users(id) ON DELETE CASCADE,
+    bio TEXT NOT NULL,
+    hours TEXT NOT NULL,
+    address TEXT NOT NULL,
+    latitude REAL NOT NULL CHECK(latitude BETWEEN -85 AND 85),
+    longitude REAL NOT NULL CHECK(longitude BETWEEN -180 AND 180)
+);
+CREATE TABLE IF NOT EXISTS pickup_points (
+    location_id INTEGER PRIMARY KEY REFERENCES pickup_locations(id) ON DELETE CASCADE,
+    latitude REAL NOT NULL CHECK(latitude BETWEEN -85 AND 85),
+    longitude REAL NOT NULL CHECK(longitude BETWEEN -180 AND 180),
+    confirmed INTEGER NOT NULL DEFAULT 0
+);
+
+CREATE TABLE IF NOT EXISTS portal_notices (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    user_id INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+    message TEXT NOT NULL,
+    target TEXT NOT NULL DEFAULT '/pemesanan',
+    is_read INTEGER NOT NULL DEFAULT 0,
+    created TEXT NOT NULL DEFAULT (datetime('now'))
+);
+CREATE INDEX IF NOT EXISTS notices_owner ON portal_notices(user_id, id);
+CREATE TRIGGER IF NOT EXISTS booking_status_notice
+AFTER UPDATE OF status ON bookings
+WHEN OLD.status <> NEW.status AND NEW.status IN ('Dikonfirmasi','Berjalan','Dibatalkan','Selesai')
+BEGIN
+    INSERT INTO portal_notices(user_id, message)
+    VALUES (NEW.user_id, 'Sewa ' || NEW.booking_code || ' - ' || NEW.status || ' (' || NEW.start_date || ' s/d ' || NEW.end_date || ')');
+END;
+
+CREATE TABLE IF NOT EXISTS reminder_reads (
+    booking_id INTEGER REFERENCES bookings(id) ON DELETE CASCADE,
+    due TEXT NOT NULL,
+    day TEXT NOT NULL,
+    PRIMARY KEY (booking_id, due, day)
+);
+CREATE TABLE IF NOT EXISTS chat_messages (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    customer INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+    sender INTEGER REFERENCES users(id) ON DELETE SET NULL,
+    from_admin INTEGER NOT NULL,
+    body TEXT NOT NULL,
+    is_read INTEGER NOT NULL DEFAULT 0,
+    created TEXT NOT NULL DEFAULT (datetime('now'))
+);
+CREATE INDEX IF NOT EXISTS chat_owner ON chat_messages(customer, id);
+
+CREATE TABLE IF NOT EXISTS rental_documents (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    customer INTEGER UNIQUE NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+    kind TEXT NOT NULL CHECK(kind IN ('local','foreign')),
+    licence TEXT NOT NULL CHECK(licence IN ('SIM C','Internasional')),
+    address TEXT NOT NULL,
+    identity_photo BLOB NOT NULL,
+    licence_photo BLOB NOT NULL,
+    passport BLOB,
+    boarding BLOB,
+    status TEXT NOT NULL DEFAULT 'Menunggu Validasi',
+    note TEXT NOT NULL DEFAULT '',
+    submitted TEXT NOT NULL DEFAULT (datetime('now'))
+);
+
 CREATE INDEX IF NOT EXISTS idx_motors_category ON motors(category_id);
 CREATE INDEX IF NOT EXISTS idx_bookings_status ON bookings(status);
 CREATE INDEX IF NOT EXISTS idx_bookings_dates ON bookings(start_date, end_date);
@@ -166,6 +238,8 @@ def init_db(db_path: Path = DB_PATH) -> None:
     """Create 3NF tables and seed placeholder data if the database is empty."""
     with get_write_connection(db_path) as conn:
         conn.executescript(SCHEMA_SQL)
+        if "sender" not in {r["name"] for r in conn.execute("PRAGMA table_info(chat_messages)")}:
+            conn.execute("ALTER TABLE chat_messages ADD COLUMN sender INTEGER REFERENCES users(id) ON DELETE SET NULL")
 
         # Safe idempotent migration for existing databases missing motors.description
         motor_cols = {
@@ -185,6 +259,7 @@ def init_db(db_path: Path = DB_PATH) -> None:
             conn.execute("ALTER TABLE motor_images ADD COLUMN image_data BLOB NULL")
 
         _migrate_motors_year_constraint(conn)
+        ensure_english_description(conn)
         _migrate_bookings_payment_columns(conn)
 
         buyer_exists = conn.execute(
@@ -209,6 +284,7 @@ def init_db(db_path: Path = DB_PATH) -> None:
         if existing_users > 1:
             _seed_extended_fleet(conn)
             _seed_initial_notifications_if_empty(conn)
+            _seed_portal(conn)
             return
 
         admin_hash = hash_password("AdminBali2026!")
@@ -301,6 +377,22 @@ def init_db(db_path: Path = DB_PATH) -> None:
         )
         _seed_extended_fleet(conn)
         _seed_initial_notifications_if_empty(conn)
+        _seed_portal(conn)
+
+
+def _seed_portal(conn):
+    from app.avatars import import_shared_photos
+
+    import_shared_photos(conn)
+    # Approximate demo areas only. Admin pins take precedence on subsequent starts.
+    conn.executemany(
+        """INSERT OR IGNORE INTO pickup_points(location_id,latitude,longitude)
+           SELECT id,?,? FROM pickup_locations WHERE name=?""",
+        [(-8.7462, 115.1675, "Bandara Ngurah Rai"),
+         (-8.7210, 115.1790, "Hub Kuta & Seminyak"),
+         (-8.6623, 115.1422, "Hub Canggu"),
+         (-8.5148, 115.2644, "Hub Ubud")],
+    )
 
 
 def _seed_initial_notifications_if_empty(conn) -> None:
@@ -406,6 +498,33 @@ def _migrate_bookings_payment_columns(conn) -> None:
             conn.execute(stmt)
 
 
+def ensure_english_description(conn):
+    if "description_en" not in {r["name"] for r in conn.execute("PRAGMA table_info(motors)")}:
+        conn.execute("ALTER TABLE motors ADD COLUMN description_en TEXT")
+
+
+def fill_fleet_descriptions(conn):
+    """Fill missing descriptions without replacing edits made by rental staff."""
+    source = Path(__file__).with_name("fleet_descriptions.json")
+    fleet = json.loads(source.read_text(encoding="utf-8"))
+    updated = conn.executemany(
+        """UPDATE motors SET description = ?
+           WHERE plate_number = ? AND brand = ? AND model = ?
+             AND TRIM(COALESCE(description, '')) = ''""",
+        [(item["description"], plate, item["brand"], item["model"])
+         for plate, item in fleet.items()],
+    ).rowcount
+    # NULL means not yet translated. An empty string is an intentional admin edit.
+    updated += conn.executemany(
+        """UPDATE motors SET description_en = ?
+           WHERE plate_number = ? AND brand = ? AND model = ?
+             AND description = ? AND description_en IS NULL""",
+        [(item["description_en"], plate, item["brand"], item["model"], item["description"])
+         for plate, item in fleet.items()],
+    ).rowcount
+    return updated
+
+
 def _seed_extended_fleet(conn) -> None:
     """Idempotently seed the 3 extra categories and 20 Bali rental fleet units (IDs 9..28)."""
     extra_categories = [
@@ -483,3 +602,56 @@ def _seed_extended_fleet(conn) -> None:
                 """,
                 (cat_id, plate, brand, model, cc, transmission, daily_rate, specs),
             )
+
+    fill_fleet_descriptions(conn)
+    seed_fleet_photos(conn)
+
+
+def seed_fleet_photos(conn):
+    """Install bundled galleries once, preserving staff uploads and later deletions."""
+    conn.execute("""
+        CREATE TABLE IF NOT EXISTS fleet_photo_imports (
+            motor_id INTEGER PRIMARY KEY REFERENCES motors(id) ON DELETE CASCADE
+        )
+    """)
+    source = Path(__file__).with_name("fleet_photos.json")
+    for plate, gallery in json.loads(source.read_text(encoding="utf-8")).items():
+        motor = conn.execute(
+            "SELECT id FROM motors WHERE plate_number = ? AND brand = ? AND model = ?",
+            (plate, gallery["brand"], gallery["model"]),
+        ).fetchone()
+        if not motor:
+            continue
+        motor_id = motor[0]
+        if not conn.execute(
+            "INSERT OR IGNORE INTO fleet_photo_imports VALUES (?)", (motor_id,)
+        ).rowcount:
+            continue
+
+        existing = conn.execute(
+            "SELECT id, image_data FROM motor_images WHERE motor_id = ?", (motor_id,)
+        ).fetchall()
+        photos = gallery["photos"]
+        if existing:
+            # Only replace the original complete Harley gallery, byte for byte.
+            originals = {hashlib.sha256(data).hexdigest(): key for key, data in existing if data}
+            if len(existing) != len(photos) or set(originals) != {p["sha256"] for p in photos}:
+                continue
+            for photo in photos:
+                path = source.parent.parent / photo["url"].lstrip("/")
+                if hashlib.sha256(path.read_bytes()).hexdigest() != photo["sha256"]:
+                    raise ValueError(f"Foto armada rusak: {path}")
+
+        for position, photo in enumerate(photos):
+            values = (photo["url"], photo["type"], position)
+            if existing:
+                conn.execute(
+                    """UPDATE motor_images SET image_url=?, content_type=?, sort_order=?,
+                       image_data=NULL WHERE id=?""",
+                    (*values, originals[photo["sha256"]]),
+                )
+            else:
+                conn.execute(
+                    """INSERT INTO motor_images (image_url, content_type, sort_order, motor_id)
+                       VALUES (?, ?, ?, ?)""", (*values, motor_id),
+                )

@@ -5,6 +5,8 @@
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>Finalisasi &amp; Ringkasan Pesanan — {{ app_name }}</title>
     <link rel="stylesheet" href="/static/css/customer.css?v=20261215-1">
+    <link rel="stylesheet" href="/static/css/portal.css">
+    {% include "map_assets.html" %}
 </head>
 <body>
     <header class="topbar-nav">
@@ -28,6 +30,7 @@
                         <span class="buyer-role">Profil Saya</span>
                     </div>
                 </a>
+                {% include "language.html" %}
                 <button type="button" id="logout-btn" class="nav-link nav-link-outline" style="background:transparent; cursor:pointer;">Keluar</button>
             </div>
         </div>
@@ -105,6 +108,25 @@
                         <h2>Lokasi Pengambilan &amp; Validasi Dokumen</h2>
                     </div>
                     <dl class="detail-dl" id="final-pickup-dl"></dl>
+                    <section class="pickup-preview" id="pickup-preview" hidden>
+                        <div class="map-top">
+                            <strong id="pickup-title">Titik pengambilan</strong>
+                            <button type="button" class="map-button" id="expand-map">Perbesar peta</button>
+                        </div>
+                        <div id="pickup-map" class="ride-map"></div>
+                        <div class="map-bottom">
+                            <span id="pickup-status"></span>
+                            <a id="open-osm" target="_blank" rel="noopener">Buka OpenStreetMap</a>
+                        </div>
+                    </section>
+                    <dialog class="map-dialog" id="map-dialog" aria-labelledby="map-title">
+                        <div class="map-top">
+                            <strong id="map-title"></strong>
+                            <button class="map-button" id="close-map" type="button">Tutup</button>
+                        </div>
+                        <div id="full-map" class="ride-map"></div>
+                        <p id="map-address"></p>
+                    </dialog>
                 </article>
             </div>
 
@@ -157,6 +179,7 @@
     </main>
 
     <script src="/static/js/session_actions.js?v=20261215-1"></script>
+    <script src="/static/js/avatars.js"></script>
     <script src="/static/js/sewa_selesai.js?v=20261215-1"></script>
 </body>
 </html>

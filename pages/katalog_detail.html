@@ -4,7 +4,8 @@
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>Detail Armada Motor — {{ app_name }}</title>
-    <link rel="stylesheet" href="/static/css/customer.css?v=20261214-1">
+    <link rel="stylesheet" href="/static/css/customer.css?v=20261215-5">
+    <link rel="stylesheet" href="/static/css/portal.css">
 </head>
 <body>
     <header class="topbar-nav">
@@ -19,6 +20,7 @@
             <nav class="nav-links" aria-label="Navigasi Pembeli">
                 <a href="/katalog" class="nav-link active">Katalog Motor</a>
                 <a href="/pemesanan" class="nav-link">Pemesanan Saya</a>
+                <a href="/dokumen" class="nav-link">Dokumen</a>
             </nav>
             <div style="display:flex; align-items:center; gap:0.65rem;">
                 <a href="/profil" class="buyer-pill" title="Buka Profil Saya">
@@ -28,10 +30,7 @@
                         <span class="buyer-role">Profil Saya</span>
                     </div>
                 </a>
-                <select id="catalog-language" class="nav-link" aria-label="Bahasa / Language">
-                    <option value="id">Indonesia</option>
-                    <option value="en">English</option>
-                </select>
+                {% include "portal_tools.html" %}
                 <button type="button" id="logout-btn" class="nav-link nav-link-outline" style="background:transparent; cursor:pointer;">Keluar</button>
             </div>
         </div>
@@ -52,9 +51,13 @@
 
         <section class="panel product-hero" id="product-hero">
             <div class="product-gallery">
-                <div class="gallery-main" id="gallery-main">
+                <button type="button" class="gallery-main" id="gallery-main" disabled aria-haspopup="dialog">
                     <span>Memuat foto armada...</span>
-                </div>
+                </button>
+                <dialog class="gallery-viewer" id="gallery-viewer" aria-labelledby="detail-title">
+                    <button type="button" aria-label="Tutup">×</button>
+                    <img alt="">
+                </dialog>
                 <div class="gallery-thumbs" id="gallery-thumbs"></div>
             </div>
 
@@ -105,7 +108,7 @@
 
         <section class="panel product-section">
             <h2 class="product-section-heading">Persyaratan Sewa</h2>
-            <p>Siapkan KTP dan SIM C. Pilih lokasi pengambilan dan jadwal yang tersedia selama 1-60 hari. Biaya sewa dihitung dari tarif harian dikali durasi.</p>
+            <p>Siapkan foto KTP atau ID dan SIM C atau SIM internasional. Untuk KTP, isi alamat rumah lengkap. Untuk ID luar negeri, sertakan paspor dan boarding pass. Pilih lokasi pengambilan dan jadwal yang tersedia selama 1-60 hari. Biaya sewa dihitung dari tarif harian dikali durasi.</p>
         </section>
         <section class="panel product-section">
             <h2 class="product-section-heading">Spesifikasi Motor</h2>
@@ -114,12 +117,13 @@
 
         <section class="panel product-section">
             <h2 class="product-section-heading">Deskripsi Motor</h2>
-            <div class="product-description-body" id="detail-description">Memuat deskripsi...</div>
+            <div class="product-description-body" id="detail-description" lang="id" translate="no">Memuat deskripsi...</div>
+            <div id="detail-description-en" class="product-description-body english-description" lang="en" translate="no" hidden></div>
         </section>
     </main>
 
-    <script src="/static/js/catalog_language.js"></script>
     <script src="/static/js/session_actions.js?v=20261214-1"></script>
-    <script src="/static/js/katalog_detail.js?v=20261214-1"></script>
+    <script src="/static/js/katalog_detail.js?v=20261215-4"></script>
+    {% include "portal_panel.html" %}
 </body>
 </html>

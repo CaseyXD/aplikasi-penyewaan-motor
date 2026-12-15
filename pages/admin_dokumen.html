@@ -1,0 +1,50 @@
+<!doctype html>
+<html lang="id">
+<head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <title>Validasi dokumen | BaliRide Admin</title>
+    <link rel="stylesheet" href="/static/css/customer.css">
+    <link rel="stylesheet" href="/static/css/portal.css">
+</head>
+<body>
+<header class="topbar-nav">
+    <div class="topbar-inner">
+        <a class="brand" href="/admin/dashboard"><span class="brand-mark">BR</span> BaliRide Admin</a>
+        <a class="nav-link" href="/admin/dashboard">← Dashboard</a>
+        {% set desk = true %}{% include "portal_tools.html" %}
+    </div>
+</header>
+<main class="doc-page">
+    <h1>Validasi dokumen</h1>
+    <p>Periksa nama, foto, masa berlaku izin mengemudi, dan kelengkapan data penyewa.</p>
+    {% for doc in docs %}
+    <details class="doc-card" id="doc-{{ doc.id }}">
+        <summary><span translate="no">{{ doc.full_name }} · #{{ doc.id }}</span> · <span>{{ doc.status }}</span></summary>
+        <p>{{ 'KTP Indonesia' if doc.kind == 'local' else 'ID luar negeri' }} · {{ doc.licence }} · {{ doc.submitted }} UTC</p>
+        {% if doc.address %}<p>Alamat rumah — <span translate="no">{{ doc.address }}</span></p>{% endif %}
+        <div class="doc-grid">
+            {% for key, label in [('identity_photo','KTP / ID'),('licence_photo','SIM'),('passport','Paspor'),('boarding','Boarding pass')] %}
+            {% if doc.kind == 'foreign' or loop.index <= 2 %}
+            <a target="_blank" rel="noopener" href="/api/v1/admin/documents/{{ doc.id }}/{{ key }}">{{ label }} ↗
+                <img loading="lazy" alt="{{ label }}" data-src="/api/v1/admin/documents/{{ doc.id }}/{{ key }}">
+            </a>
+            {% endif %}
+            {% endfor %}
+        </div>
+        {% if doc.status == 'Menunggu Validasi' %}
+        <form class="doc-form" method="post" action="/api/v1/admin/documents/{{ doc.id }}">
+            <label>Catatan untuk pembeli<textarea name="note" maxlength="300" placeholder="Wajib diisi jika menolak dokumen"></textarea></label>
+            <p role="alert" hidden></p>
+            <div class="doc-tools">
+                <button type="submit" class="btn-primary" value="Valid">Setujui</button>
+                <button type="submit" class="btn-secondary" value="Ditolak">Tolak</button>
+            </div>
+        </form>
+        {% else %}<p><span translate="no">{{ doc.note }}</span></p>{% endif %}
+    </details>
+    {% else %}<section class="doc-card">Belum ada pengajuan dokumen.</section>{% endfor %}
+</main>
+<script src="/static/js/documents.js"></script>
+{% include "portal_panel.html" %}
+</body></html>

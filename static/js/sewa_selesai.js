@@ -142,6 +142,7 @@
             ["Status Validasi KTP/SIM", (b.document_status || "Valid") + " (Terverifikasi Sementara)"],
         ]);
 
+        if (b.payment_status === "Lunas") window.showPickup(b);
         el.payMethod.textContent = b.payment_method;
         el.payChannel.textContent = b.payment_channel;
         el.payRef.textContent = b.payment_reference || b.booking_code;

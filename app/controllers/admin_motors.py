@@ -8,7 +8,7 @@ from pathlib import Path
 from typing import Literal, Optional
 
 from fastapi import APIRouter, Depends, File, Form, HTTPException, Query, Request, UploadFile, status
-from fastapi.responses import HTMLResponse, Response
+from fastapi.responses import HTMLResponse, RedirectResponse, Response
 from fastapi.templating import Jinja2Templates
 from pydantic import BaseModel
 
@@ -165,7 +165,7 @@ def _fetch_motor_detail(conn, motor_id: int) -> Optional[dict]:
             m.id, m.category_id, mc.name AS category_name,
             m.plate_number, m.brand, m.model, m.year, m.cc,
             m.transmission, m.daily_rate, m.status,
-            m.specs_summary, m.description, m.created_at, m.updated_at
+            m.specs_summary, m.description, m.description_en, m.created_at, m.updated_at
         FROM motors m
         INNER JOIN motor_categories mc ON m.category_id = mc.id
         WHERE m.id = ?
@@ -258,12 +258,14 @@ async def admin_motor_edit_page(
 
 @router.get("/api/v1/motors/images/{image_id}", summary="Ambil Gambar Armada dari Database")
 async def serve_motor_image(image_id: int) -> Response:
-    """Serve a motor image stored directly inside the SQLite motor_images BLOB column."""
+    """Serve an upload or redirect to a bundled fleet photo."""
     with get_read_connection() as conn:
         row = conn.execute(
-            "SELECT content_type, image_data FROM motor_images WHERE id = ?",
+            "SELECT content_type, image_data, image_url FROM motor_images WHERE id = ?",
             (image_id,),
         ).fetchone()
+    if row and row["image_url"].startswith("/static/fleet/"):
+        return RedirectResponse(row["image_url"])
     if row is None or row["image_data"] is None:
         raise HTTPException(status_code=404, detail="Gambar tidak ditemukan.")
     return Response(
@@ -297,7 +299,7 @@ async def list_admin_motors(
             m.id, m.category_id, mc.name AS category_name,
             m.plate_number, m.brand, m.model, m.year, m.cc,
             m.transmission, m.daily_rate, m.status,
-            m.specs_summary, m.description, m.created_at, m.updated_at,
+            m.specs_summary, m.description, m.description_en, m.created_at, m.updated_at,
             (SELECT image_url FROM motor_images mi WHERE mi.motor_id = m.id ORDER BY mi.sort_order ASC, mi.id ASC LIMIT 1) AS cover_image,
             (SELECT COUNT(*) FROM motor_images mi WHERE mi.motor_id = m.id) AS image_count
         FROM motors m
@@ -365,6 +367,7 @@ async def create_admin_motor(
     daily_rate: int = Form(...),
     motor_status: str = Form(..., alias="status"),
     description: str = Form(...),
+    description_en: str = Form(default=""),
     brand: str = Form(default=""),
     plate_number: str = Form(default=""),
     category_id: Optional[int] = Form(default=None),
@@ -375,6 +378,8 @@ async def create_admin_motor(
     images: list[UploadFile] = File(default=[]),
     admin: AuthUserResponse = Depends(require_admin_api),
 ) -> dict:
+    if _count_words(description_en) > MAX_DESCRIPTION_WORDS:
+        raise HTTPException(400, f"Deskripsi Inggris maksimal {MAX_DESCRIPTION_WORDS} kata.")
     clean_name, clean_desc = _validate_required_fields(
         model=model,
         daily_rate=daily_rate,
@@ -415,9 +420,9 @@ async def create_admin_motor(
             """
             INSERT INTO motors (
                 category_id, plate_number, brand, model, year, cc,
-                transmission, daily_rate, status, specs_summary, description
+                transmission, daily_rate, status, specs_summary, description, description_en
             )
-            VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+            VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
             """,
             (
                 resolved_cat_id,
@@ -431,6 +436,7 @@ async def create_admin_motor(
                 motor_status,
                 clean_specs,
                 clean_desc,
+                description_en.strip(),
             ),
         )
         motor_id = int(cur.lastrowid)
@@ -466,6 +472,7 @@ async def update_admin_motor(
     daily_rate: int = Form(...),
     motor_status: str = Form(..., alias="status"),
     description: str = Form(...),
+    description_en: str = Form(default=""),
     brand: str = Form(default=""),
     plate_number: str = Form(default=""),
     category_id: Optional[int] = Form(default=None),
@@ -476,6 +483,8 @@ async def update_admin_motor(
     images: list[UploadFile] = File(default=[]),
     admin: AuthUserResponse = Depends(require_admin_api),
 ) -> dict:
+    if _count_words(description_en) > MAX_DESCRIPTION_WORDS:
+        raise HTTPException(400, f"Deskripsi Inggris maksimal {MAX_DESCRIPTION_WORDS} kata.")
     clean_name, clean_desc = _validate_required_fields(
         model=model,
         daily_rate=daily_rate,
@@ -492,6 +501,8 @@ async def update_admin_motor(
             conn.execute("SELECT COUNT(*) AS cnt FROM motor_images WHERE motor_id = ?", (motor_id,)).fetchone()["cnt"]
         )
 
+    if "description_en" not in await request.form() and clean_desc == existing["description"]:
+        description_en = existing["description_en"] or ""
     remaining_slots = max(0, MAX_MOTOR_IMAGES - existing_img_cnt)
     validated_images = await _read_validated_images(images, max_allowed=remaining_slots)
 
@@ -526,7 +537,7 @@ async def update_admin_motor(
             UPDATE motors
             SET category_id = ?, plate_number = ?, brand = ?, model = ?,
                 year = ?, cc = ?, transmission = ?, daily_rate = ?,
-                status = ?, specs_summary = ?, description = ?,
+                status = ?, specs_summary = ?, description = ?, description_en = ?,
                 updated_at = datetime('now')
             WHERE id = ?
             """,
@@ -542,6 +553,7 @@ async def update_admin_motor(
                 motor_status,
                 clean_specs,
                 clean_desc,
+                description_en.strip(),
                 motor_id,
             ),
         )

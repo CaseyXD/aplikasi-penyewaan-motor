@@ -1,0 +1,78 @@
+<!doctype html>
+<html lang="id">
+<head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <title>Profil admin dan lokasi | BaliRide</title>
+    <link rel="stylesheet" href="/static/css/customer.css">
+    <link rel="stylesheet" href="/static/css/portal.css">
+    {% include "map_assets.html" %}
+</head>
+<body>
+<header class="topbar-nav">
+    <div class="topbar-inner">
+        <a class="brand" href="/admin/dashboard"><span class="brand-mark">BR</span> BaliRide Admin</a>
+        <a class="nav-link" href="/admin/dashboard">← Dashboard</a>
+        {% set desk = true %}{% include "portal_tools.html" %}
+        <button type="button" class="nav-link" id="logout-btn">Keluar</button>
+    </div>
+</header>
+{% macro location_editor(key, address, lat, lng) %}
+    <label>Alamat lengkap
+        <textarea name="address" required minlength="5" maxlength="300" rows="2" placeholder="Nama jalan, nomor, kecamatan, kabupaten">{{ address }}</textarea>
+    </label>
+    <div class="ride-map" id="{{ key }}-map" aria-label="Pilih titik di peta"></div>
+    <p class="map-instructions">Klik peta, geser pin, atau isi koordinat untuk menentukan lokasi.</p>
+    <div class="doc-grid">
+        <label>Lintang<input name="latitude" type="number" min="-85" max="85" step="any" required value="{{ lat }}"></label>
+        <label>Bujur<input name="longitude" type="number" min="-180" max="180" step="any" required value="{{ lng }}"></label>
+    </div>
+{% endmacro %}
+<main class="desk-page">
+    <h1>Profil admin</h1>
+    <p>Kelola identitas yang tampil di chat dan lokasi operasional rental.</p>
+    <div class="desk-columns">
+        <aside class="doc-card portrait-card">
+            <div class="profile-big-avatar" id="big-avatar">{{ user.full_name[:2]|upper }}</div>
+            <h2 id="desk-name">{{ user.full_name }}</h2>
+            <p>{{ user.email }}</p>
+            {% include "avatar_editor.html" %}
+        </aside>
+        <div>
+            <form id="admin-info" class="doc-card doc-form">
+                <h2>Informasi admin</h2>
+                <div class="doc-grid">
+                    <label>Nama tampilan<input name="name" required minlength="2" maxlength="100" value="{{ user.full_name }}"></label>
+                    <label>Nomor telepon<input name="phone" type="tel" required pattern="[+]?[0-9]{8,20}" value="{{ user.phone }}"></label>
+                </div>
+                <label>Bio singkat<textarea name="bio" maxlength="250" rows="2" placeholder="Kami siap membantu perjalanan Anda di Bali.">{{ profile.bio if profile else '' }}</textarea></label>
+                <label>Jam layanan<input name="hours" maxlength="100" placeholder="Setiap hari, 08.00–20.00 WITA" value="{{ profile.hours if profile else '' }}"></label>
+                <p>Nama, foto, bio, dan jam layanan dapat dilihat pembeli di chat.</p>
+                <h2>Lokasi kantor</h2>
+                {{ location_editor('office', profile.address if profile else '', profile.latitude if profile else -8.65, profile.longitude if profile else 115.2167) }}
+                <button class="btn-primary" type="submit">Simpan profil</button>
+                <p role="status"></p>
+            </form>
+            <form id="hub-info" class="doc-card doc-form">
+                <h2>Titik pengambilan motor</h2>
+                <p>Perubahan di sini akan terlihat pada ringkasan pesanan yang sudah dibayar di hub tersebut.</p>
+                <label>Pilih hub
+                    <select id="hub-choice" required>
+                    {% for hub in locations %}
+                        <option value="{{ hub.id }}" data-address="{{ hub.address }}" data-lat="{{ hub.latitude if hub.latitude is not none else '' }}" data-lng="{{ hub.longitude if hub.longitude is not none else '' }}" data-confirmed="{{ hub.confirmed or 0 }}">{{ hub.name }}</option>
+                    {% endfor %}
+                    </select>
+                </label>
+                <p id="hub-hint"></p>
+                {{ location_editor('hub', '', '', '') }}
+                <button class="btn-primary" type="submit">Simpan titik pengambilan</button>
+                <p role="status"></p>
+            </form>
+        </div>
+    </div>
+</main>
+<script src="/static/js/session_actions.js"></script>
+<script src="/static/js/admin_profil.js"></script>
+{% include "portal_panel.html" %}
+</body>
+</html>
