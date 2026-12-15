@@ -15,6 +15,7 @@
         search: document.getElementById("filter-search"),
         category: document.getElementById("filter-category"),
         transmission: document.getElementById("filter-transmission"),
+        minRate: document.getElementById("filter-min-rate"),
         maxRate: document.getElementById("filter-max-rate"),
         status: document.getElementById("filter-status"),
         onlyAvailable: document.getElementById("filter-only-available"),
@@ -71,21 +72,21 @@
     function createStatusPill(motor) {
         const span = document.createElement("span");
         span.className = "pill pill-" + motor.status;
-        span.textContent = motor.status;
+        span.textContent = catalogText(motor.status);
         return span;
     }
 
     function renderMotors(data) {
         el.grid.replaceChildren();
         const q = el.search.value.trim();
-        el.heading.textContent = q ? 'Pencarian untuk "' + q + '"' : "Katalog & Pencarian Armada Motor";
-        el.bcLabel.textContent = q ? q : "Katalog Motor";
-        el.resultsCount.textContent = data.total + " unit ditemukan (" + data.available_count + " tersedia)";
+        el.heading.textContent = q ? catalogText('Pencarian untuk "') + q + '"' : catalogText("Katalog & Pencarian Armada Motor");
+        el.bcLabel.textContent = q ? q : catalogText("Katalog Motor");
+        el.resultsCount.textContent = data.total + catalogText(" unit ditemukan (") + data.available_count + catalogText(" tersedia)");
 
         if (!data.items.length) {
             const empty = document.createElement("div");
             empty.className = "panel empty-state";
-            empty.textContent = "Tidak ada motor yang sesuai dengan pencarian atau filter Anda.";
+            empty.textContent = catalogText("Tidak ada motor yang sesuai dengan pencarian atau filter Anda.");
             el.grid.appendChild(empty);
             return;
         }
@@ -119,7 +120,7 @@
             } else {
                 const emptyCover = document.createElement("div");
                 emptyCover.className = "motor-cover-empty";
-                emptyCover.textContent = "Belum ada foto";
+                emptyCover.textContent = catalogText("Belum ada foto");
                 coverLink.appendChild(emptyCover);
             }
 
@@ -133,7 +134,7 @@
 
             const plate = document.createElement("div");
             plate.className = "motor-plate";
-            plate.textContent = "Plat " + motor.plate_number + " • Tahun " + motor.year;
+            plate.textContent = catalogText("Plat ") + motor.plate_number + catalogText(" • Tahun ") + motor.year;
 
             const chips = document.createElement("div");
             chips.className = "spec-chips";
@@ -155,7 +156,7 @@
                 const moreBtn = document.createElement("button");
                 moreBtn.type = "button";
                 moreBtn.className = "read-more-btn";
-                moreBtn.textContent = "Baca selengkapnya";
+                moreBtn.textContent = catalogText("Baca selengkapnya");
                 moreBtn.addEventListener("click", () => openMotorDetail(motor.id));
                 specs.appendChild(moreBtn);
             } else {
@@ -174,7 +175,7 @@
             priceVal.textContent = idrFormatter.format(motor.daily_rate);
             const priceUnit = document.createElement("span");
             priceUnit.className = "price-unit";
-            priceUnit.textContent = "per hari";
+            priceUnit.textContent = catalogText("per hari");
             priceRow.append(priceVal, priceUnit);
 
             const actions = document.createElement("div");
@@ -183,20 +184,20 @@
             const detailLink = document.createElement("a");
             detailLink.href = buildDetailUrl(motor.id);
             detailLink.className = "btn-secondary";
-            detailLink.textContent = "Detail & Jadwal";
+            detailLink.textContent = catalogText("Detail & Jadwal");
 
             if (motor.status === "Perawatan") {
                 const disabledBtn = document.createElement("button");
                 disabledBtn.type = "button";
                 disabledBtn.className = "btn-primary";
                 disabledBtn.disabled = true;
-                disabledBtn.textContent = "Dalam Perawatan";
+                disabledBtn.textContent = catalogText("Dalam Perawatan");
                 actions.append(detailLink, disabledBtn);
             } else {
                 const bookLink = document.createElement("a");
                 bookLink.className = "btn-primary";
                 bookLink.href = buildBookingUrl(motor.id);
-                bookLink.textContent = "Sewa Motor Ini";
+                bookLink.textContent = catalogText("Sewa Motor Ini");
                 actions.append(detailLink, bookLink);
             }
 
@@ -230,6 +231,7 @@
         if (el.search.value.trim()) params.set("search", el.search.value.trim());
         if (el.category.value) params.set("category_id", el.category.value);
         if (el.transmission.value) params.set("transmission", el.transmission.value);
+        if (el.minRate.value) params.set("min_rate", el.minRate.value);
         if (el.maxRate.value) params.set("max_rate", el.maxRate.value);
         if (el.status.value) params.set("status", el.status.value);
         if (el.onlyAvailable.checked) params.set("only_available", "true");
@@ -260,7 +262,7 @@
 
             el.modalCategory.textContent = motor.category_name;
             el.modalTitle.textContent = (motor.brand && motor.brand !== "-" ? motor.brand + " " : "") + motor.model;
-            el.modalPlate.textContent = "Plat " + motor.plate_number + " • " + motor.category_description;
+            el.modalPlate.textContent = catalogText("Plat ") + motor.plate_number + " • " + motor.category_description;
             el.modalDescription.textContent = (motor.description && motor.description.trim())
                 ? motor.description
                 : (motor.specs_summary || "-");
@@ -278,9 +280,9 @@
             details.forEach(([label, val]) => {
                 const wrapper = document.createElement("div");
                 const dt = document.createElement("dt");
-                dt.textContent = label;
+                dt.textContent = catalogText(label);
                 const dd = document.createElement("dd");
-                dd.textContent = val;
+                dd.textContent = label === "Status Unit" ? catalogText(val) : val;
                 wrapper.append(dt, dd);
                 el.modalDetailList.appendChild(wrapper);
             });
@@ -289,17 +291,17 @@
             if (!motor.booked_ranges.length) {
                 const freeDiv = document.createElement("div");
                 freeDiv.className = "schedule-item";
-                freeDiv.textContent = "Belum ada jadwal terpesan aktif — bebas dipesan.";
+                freeDiv.textContent = catalogText("Belum ada jadwal terpesan aktif — bebas dipesan.");
                 el.modalBookedRanges.appendChild(freeDiv);
             } else {
                 motor.booked_ranges.forEach((rng) => {
                     const row = document.createElement("div");
                     row.className = "schedule-item";
                     const datesSpan = document.createElement("span");
-                    datesSpan.textContent = rng.start_date + " s/d " + rng.end_date;
+                    datesSpan.textContent = rng.start_date + catalogText(" s/d ") + rng.end_date;
                     const pill = document.createElement("span");
                     pill.className = "pill pill-" + rng.status;
-                    pill.textContent = rng.status;
+                    pill.textContent = catalogText(rng.status);
                     row.append(datesSpan, pill);
                     el.modalBookedRanges.appendChild(row);
                 });
@@ -325,7 +327,7 @@
     // Sidebar hide/show toggle
     el.toggleSidebarBtn.addEventListener("click", () => {
         const hidden = el.shell.classList.toggle("filters-hidden");
-        el.toggleSidebarBtn.textContent = hidden ? "Tampilkan Filter" : "Sembunyikan Filter";
+        el.toggleSidebarBtn.textContent = hidden ? catalogText("Tampilkan Filter") : catalogText("Sembunyikan Filter");
     });
 
     // Accordion filter groups
@@ -378,7 +380,7 @@
         searchTimer = setTimeout(loadMotors, 250);
     });
 
-    [el.category, el.transmission, el.maxRate, el.status, el.onlyAvailable].forEach((ctrl) => {
+    [el.category, el.transmission, el.minRate, el.maxRate, el.status, el.onlyAvailable].forEach((ctrl) => {
         ctrl.addEventListener("change", loadMotors);
     });
 
@@ -386,6 +388,7 @@
         el.search.value = "";
         el.category.value = "";
         el.transmission.value = "";
+        el.minRate.value = "";
         el.maxRate.value = "";
         el.status.value = "";
         el.onlyAvailable.checked = false;

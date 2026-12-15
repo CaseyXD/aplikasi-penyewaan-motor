@@ -1,0 +1,9 @@
+*
+!requirements.txt
+!main.py
+!backup.py
+!app/
+!pages/
+!static/
+**/__pycache__
+static/uploads

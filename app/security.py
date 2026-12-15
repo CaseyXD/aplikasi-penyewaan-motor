@@ -5,6 +5,7 @@ from __future__ import annotations
 import base64
 import hashlib
 import hmac
+import secrets
 import json
 import os
 import time
@@ -53,7 +54,7 @@ def verify_password(password: str, stored_hash: str) -> bool:
 
 def create_signed_token(payload: dict[str, Any], ttl_seconds: int = 3600) -> str:
     """Create an HMAC-SHA256 signed token for session/CSRF use."""
-    data = {**payload, "exp": int(time.time()) + ttl_seconds}
+    data = {**payload, "sid": secrets.token_hex(24), "exp": int(time.time()) + ttl_seconds}
     encoded = base64.urlsafe_b64encode(json.dumps(data, separators=(",", ":")).encode("utf-8")).decode("ascii")
     sig = hmac.new(SECRET_KEY.encode("utf-8"), encoded.encode("utf-8"), hashlib.sha256).hexdigest()
     return f"{encoded}.{sig}"

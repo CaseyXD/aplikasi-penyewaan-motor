@@ -28,6 +28,10 @@
                         <span class="buyer-role">Profil Saya</span>
                     </div>
                 </a>
+                <select id="catalog-language" class="nav-link" aria-label="Bahasa / Language">
+                    <option value="id">Indonesia</option>
+                    <option value="en">English</option>
+                </select>
                 <button type="button" id="logout-btn" class="nav-link nav-link-outline" style="background:transparent; cursor:pointer;">Keluar</button>
             </div>
         </div>
@@ -84,11 +88,12 @@
 
                 <div class="filter-accordion">
                     <button type="button" class="filter-acc-toggle" data-target="acc-rate" aria-expanded="true">
-                        <span>Tarif Maksimal / Hari</span>
+                        <span>Tarif per Hari</span>
                         <span class="acc-arrow">&#9652;</span>
                     </button>
                     <div id="acc-rate" class="filter-acc-body">
-                        <select id="filter-max-rate" class="filter-select">
+                        <input id="filter-min-rate" class="filter-select" type="number" min="0" placeholder="Minimum (Rp)" aria-label="Minimum (Rp)">
+                        <select aria-label="Maksimum (Rp)" id="filter-max-rate" class="filter-select">
                             <option value="">Semua Tarif</option>
                             <option value="100000">Maks. Rp 100.000 / hari</option>
                             <option value="150000">Maks. Rp 150.000 / hari</option>
@@ -186,6 +191,7 @@
         </div>
     </div>
 
+    <script src="/static/js/catalog_language.js"></script>
     <script src="/static/js/session_actions.js?v=20261214-3"></script>
     <script src="/static/js/katalog_motor.js?v=20261214-3"></script>
 </body>

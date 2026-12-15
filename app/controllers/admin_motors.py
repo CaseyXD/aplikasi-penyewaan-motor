@@ -30,7 +30,6 @@ pages = Jinja2Templates(directory=str(BASE_DIR / "pages"))
 router = APIRouter(tags=["Admin Manajemen Armada (F-08)"])
 
 ALLOWED_EXTENSIONS = {".jpg", ".jpeg", ".png", ".webp"}
-ALLOWED_CONTENT_TYPES = {"image/jpeg", "image/png", "image/webp"}
 VALID_STATUSES = {"Tersedia", "Disewa", "Perawatan"}
 VALID_TRANSMISSIONS = {"Automatic", "Manual"}
 
@@ -95,8 +94,8 @@ async def _read_validated_images(
                 status_code=400,
                 detail="Format gambar tidak didukung. Gunakan JPG, JPEG, PNG, atau WEBP.",
             )
-        mime = upload.content_type if upload.content_type in ALLOWED_CONTENT_TYPES else ext_to_mime[ext]
-        data = await upload.read()
+        mime = ext_to_mime[ext]
+        data = await upload.read(MAX_IMAGE_SIZE_BYTES + 1)
         if len(data) == 0:
             continue
         if len(data) > MAX_IMAGE_SIZE_BYTES:
@@ -104,6 +103,13 @@ async def _read_validated_images(
                 status_code=400,
                 detail="Ukuran gambar melebihi batas maksimal 5 MB per file.",
             )
+        signatures = {
+            "image/jpeg": data.startswith(b"\xff\xd8\xff"),
+            "image/png": data.startswith(b"\x89PNG\r\n\x1a\n"),
+            "image/webp": data.startswith(b"RIFF") and data[8:12] == b"WEBP",
+        }
+        if not signatures[mime]:
+            raise HTTPException(400, "Isi gambar tidak sesuai dengan format file.")
         results.append((mime, data))
 
     return results
@@ -386,6 +392,7 @@ async def create_admin_motor(
     client_ip = request.client.host if request.client else "unknown"
 
     with get_write_connection() as conn:
+        conn.execute("BEGIN IMMEDIATE")
         resolved_cat_id = category_id
         if resolved_cat_id is None:
             cat_row = conn.execute("SELECT id FROM motor_categories ORDER BY id ASC LIMIT 1").fetchone()
@@ -497,6 +504,16 @@ async def update_admin_motor(
     resolved_cat_id = category_id if category_id is not None else existing["category_id"]
 
     with get_write_connection() as conn:
+        conn.execute("BEGIN IMMEDIATE")
+        if not conn.execute("SELECT 1 FROM motor_categories WHERE id = ?", (resolved_cat_id,)).fetchone():
+            raise HTTPException(404, "Kategori motor tidak ditemukan.")
+        if not conn.execute("SELECT 1 FROM motors WHERE id = ?", (motor_id,)).fetchone():
+            raise HTTPException(404, "Data armada motor tidak ditemukan.")
+        existing_img_cnt = conn.execute(
+            "SELECT COUNT(*) FROM motor_images WHERE motor_id = ?", (motor_id,)
+        ).fetchone()[0]
+        if existing_img_cnt + len(validated_images) > MAX_MOTOR_IMAGES:
+            raise HTTPException(409, "Jumlah gambar berubah. Muat ulang data armada.")
         dup_plate = conn.execute(
             "SELECT 1 FROM motors WHERE UPPER(plate_number) = UPPER(?) AND id != ?",
             (clean_plate, motor_id),
@@ -561,6 +578,7 @@ async def patch_admin_motor_status(
 ) -> dict:
     client_ip = request.client.host if request.client else "unknown"
     with get_write_connection() as conn:
+        conn.execute("BEGIN IMMEDIATE")
         existing = conn.execute("SELECT id, model FROM motors WHERE id = ?", (motor_id,)).fetchone()
         if existing is None:
             raise HTTPException(status_code=404, detail="Data armada motor tidak ditemukan.")
@@ -593,6 +611,7 @@ async def delete_admin_motor_image(
 ) -> dict:
     _ = admin
     with get_write_connection() as conn:
+        conn.execute("BEGIN IMMEDIATE")
         row = conn.execute(
             "SELECT id, image_url FROM motor_images WHERE id = ? AND motor_id = ?",
             (image_id, motor_id),
@@ -613,6 +632,7 @@ async def delete_admin_motor(
 ) -> dict:
     client_ip = request.client.host if request.client else "unknown"
     with get_write_connection() as conn:
+        conn.execute("BEGIN IMMEDIATE")
         existing = conn.execute(
             "SELECT id, model, plate_number FROM motors WHERE id = ?",
             (motor_id,),

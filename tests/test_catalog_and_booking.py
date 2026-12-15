@@ -2,6 +2,8 @@
 
 from __future__ import annotations
 
+from datetime import date
+
 from fastapi.testclient import TestClient
 
 from app.database import get_write_connection
@@ -116,8 +118,8 @@ def test_booking_create_notify_and_cancel_unconfirmed():
                     "customer_phone": "081234567891",
                     "motor_id": 7,
                     "pickup_location_id": 1,
-                    "start_date": "2027-01-15",
-                    "end_date": "2027-01-15",
+                    "start_date": f"{date.today().year + 1}-01-15",
+                    "end_date": f"{date.today().year + 1}-01-15",
                 },
             )
             assert bad_dates.status_code == 422
@@ -131,8 +133,8 @@ def test_booking_create_notify_and_cancel_unconfirmed():
                     "customer_phone": "081234567891",
                     "motor_id": 6,
                     "pickup_location_id": 1,
-                    "start_date": "2027-01-10",
-                    "end_date": "2027-01-12",
+                    "start_date": f"{date.today().year + 1}-01-10",
+                    "end_date": f"{date.today().year + 1}-01-12",
                 },
             )
             assert maint_res.status_code == 409
@@ -150,6 +152,7 @@ def test_booking_create_notify_and_cancel_unconfirmed():
                 },
             )
             assert conflict_res.status_code == 409
+            assert "BR-" not in conflict_res.text
 
             # Valid booking creation (motor 7: CRF 150L, 175000/day x 3 days = 525000)
             create_res = client.post(
@@ -160,8 +163,8 @@ def test_booking_create_notify_and_cancel_unconfirmed():
                     "customer_phone": "081234567891",
                     "motor_id": 7,
                     "pickup_location_id": 2,
-                    "start_date": "2027-01-10",
-                    "end_date": "2027-01-13",
+                    "start_date": f"{date.today().year + 1}-01-10",
+                    "end_date": f"{date.today().year + 1}-01-13",
                     "notes": "Butuh 2 helm SNI",
                 },
             )
@@ -171,6 +174,10 @@ def test_booking_create_notify_and_cancel_unconfirmed():
             assert created["total_cost"] == 525000
             assert created["status"] == "Menunggu"
             assert created["can_auto_cancel"] is True
+
+            assert client.request(
+                "DELETE", "/api/v1/profile", json={"confirmation": "HAPUS"}
+            ).status_code == 409
 
             # Wrong email cannot cancel -> 403
             wrong_cancel = client.post(
@@ -186,6 +193,12 @@ def test_booking_create_notify_and_cancel_unconfirmed():
             )
             assert ok_cancel.status_code == 200
             assert ok_cancel.json()["status"] == "Dibatalkan"
+
+            from app.controllers.bookings import _generate_booking_code
+            with get_write_connection() as conn:
+                assert _generate_booking_code(conn) != created_code
+            history = client.get("/api/v1/bookings").json()["items"]
+            assert any(b["booking_code"] == created_code for b in history)
 
             # Verify admin receives both PESANAN_BARU and PEMBATALAN alerts
             _login_admin(client)
@@ -219,8 +232,8 @@ def test_admin_confirm_disewa_locks_auto_cancel_and_reschedule_approval():
                     "customer_phone": "081234567891",
                     "motor_id": 7,
                     "pickup_location_id": 1,
-                    "start_date": "2027-04-10",
-                    "end_date": "2027-04-12",
+                    "start_date": f"{date.today().year + 1}-04-10",
+                    "end_date": f"{date.today().year + 1}-04-12",
                     "notes": "Sewa awal",
                 },
             )
@@ -249,8 +262,8 @@ def test_admin_confirm_disewa_locks_auto_cancel_and_reschedule_approval():
                 json={
                     "motor_id": 4,
                     "pickup_location_id": 2,
-                    "start_date": "2027-04-10",
-                    "end_date": "2027-04-14",
+                    "start_date": f"{date.today().year + 1}-04-10",
+                    "end_date": f"{date.today().year + 1}-04-14",
                     "notes": "Pindah ke XMAX 4 hari",
                 },
             )
@@ -283,6 +296,9 @@ def test_admin_confirm_disewa_locks_auto_cancel_and_reschedule_approval():
             assert approve_res.json()["motor_status"] == "Disewa"
 
             # Complete rental -> motor returns to Tersedia
+            start_url = f"/api/v1/admin/bookings/{created_code}/start"
+            assert client.post(start_url).json()["booking_status"] == "Berjalan"
+            assert client.post(start_url).status_code == 409
             complete_res = client.post(f"/api/v1/admin/bookings/{created_code}/complete")
             assert complete_res.status_code == 200
             assert complete_res.json()["booking_status"] == "Selesai"
@@ -319,8 +335,8 @@ def test_three_step_checkout_payment_and_final_summary():
                     "customer_phone": "081234567891",
                     "motor_id": 2,
                     "pickup_location_id": 1,
-                    "start_date": "2027-06-10",
-                    "end_date": "2027-06-12",
+                    "start_date": f"{date.today().year + 1}-06-10",
+                    "end_date": f"{date.today().year + 1}-06-12",
                     "notes": "Pembayaran via GoPay",
                     "payment_method": "E-Wallet",
                     "payment_channel": "GoPay",
@@ -365,3 +381,76 @@ def test_three_step_checkout_payment_and_final_summary():
                     conn.execute("DELETE FROM bookings WHERE booking_code = ?", (created_code,))
                     conn.execute("DELETE FROM admin_notifications WHERE booking_code = ?", (created_code,))
                     conn.execute("DELETE FROM audit_logs WHERE details LIKE ?", (f"%{created_code}%",))
+
+
+def test_admin_orders_access_and_logout_revocation():
+    with TestClient(app) as client:
+        url = "/api/v1/admin/orders"
+        _login_buyer(client)
+        assert client.get(url).status_code == 403
+        _login_admin(client)
+        assert client.get(url).status_code == 200
+        cookie = client.cookies["baliride_session"]
+        assert client.post("/api/v1/auth/logout").status_code == 200
+        client.cookies.set("baliride_session", cookie)
+        assert client.get(url).status_code == 401
+
+
+def test_fleet_crud_catalog_and_upload_validation():
+    with TestClient(app) as client:
+        url = "/api/v1/admin/motors"
+        fields = dict(model="Test scooter", daily_rate=123456, status="Tersedia", description="Test")
+        _login_buyer(client)
+        assert client.post(url, data=fields).status_code == 403
+        _login_admin(client)
+        invalid = {"images": ("test.png", b"invalid", "image/png")}
+        assert client.post(url, data=fields, files=invalid).status_code == 400
+        created = client.post(url, data=fields)
+        assert created.status_code == 201, created.text
+        motor_id = created.json()["motor"]["id"]
+        endpoint = f"{url}/{motor_id}"
+        assert client.put(endpoint, data=dict(fields, category_id=999999)).status_code == 404
+        fields.update(daily_rate=123457, status="Perawatan")
+        assert client.put(endpoint, data=fields).status_code == 200
+        _login_buyer(client)
+        data = client.get("/api/v1/motors?min_rate=123457&max_rate=123457").json()
+        assert any(m["id"] == motor_id and m["status"] == "Perawatan" for m in data["items"])
+        detail = client.get(f"/katalog/{motor_id}").text
+        assert "Persyaratan Sewa" in detail and "catalog-language" in detail
+        _login_admin(client)
+        assert client.delete(endpoint).status_code == 200
+        assert client.get(endpoint).status_code == 404
+
+def test_backup_restore_and_catalog_100(tmp_path):
+    import sqlite3
+    from contextlib import closing
+    from time import perf_counter
+
+    from app.config import DB_PATH
+    from backup import backup
+
+    with TestClient(app) as client:
+        _login_buyer(client)
+        with get_write_connection() as conn:
+            count = conn.execute("SELECT COUNT(*) FROM motors").fetchone()[0]
+            conn.executemany(
+                """INSERT INTO motors (category_id, plate_number, brand, model, year, cc, transmission, daily_rate)
+                   SELECT category_id, ?, brand, model, year, cc, transmission, daily_rate FROM motors LIMIT 1""",
+                [(f"TEST-{i}",) for i in range(count, 100)],
+            )
+        try:
+            start = perf_counter()
+            result = client.get("/api/v1/motors")
+            assert len(result.json()["items"]) == 100
+            elapsed = perf_counter() - start
+            print(f"100 motors API: {elapsed:.3f}s")
+            assert elapsed < 3
+            archive = backup(DB_PATH, tmp_path / "archives")
+            restored = tmp_path / "restored.db"
+            with closing(sqlite3.connect(archive)) as src, closing(sqlite3.connect(restored)) as dst:
+                src.backup(dst)
+                assert dst.execute("PRAGMA integrity_check").fetchone()[0] == "ok"
+                assert dst.execute("SELECT COUNT(*) FROM motors").fetchone()[0] == 100
+        finally:
+            with get_write_connection() as conn:
+                conn.execute("DELETE FROM motors WHERE plate_number LIKE 'TEST-%'")

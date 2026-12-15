@@ -22,7 +22,7 @@ from app.schemas import (
     LoginRequest,
     RegisterBuyerRequest,
 )
-from app.security import create_signed_token, hash_password, verify_password
+from app.security import create_signed_token, hash_password, verify_password, verify_signed_token
 
 BASE_DIR = Path(__file__).resolve().parent.parent.parent
 templates = Jinja2Templates(directory=str(BASE_DIR / "pages"))
@@ -193,8 +193,16 @@ async def register_buyer(
 
 
 @router.post("/api/v1/auth/logout", summary="Keluar dari Sesi")
-async def logout(response: Response) -> dict[str, str]:
-    """Clear the session cookie."""
+async def logout(request: Request, response: Response) -> dict[str, str]:
+    """Revoke this session before clearing the browser cookie."""
+    payload = verify_signed_token(request.cookies.get(SESSION_COOKIE_NAME, ""))
+    if payload and payload.get("sid"):
+        with get_write_connection() as conn:
+            conn.execute("DELETE FROM revoked_sessions WHERE expires < unixepoch()")
+            conn.execute(
+                "INSERT OR IGNORE INTO revoked_sessions VALUES (?, ?)",
+                (payload["sid"], payload["exp"]),
+            )
     response.delete_cookie(key=SESSION_COOKIE_NAME, path="/")
     return {"message": "Anda telah keluar dari sesi."}
 

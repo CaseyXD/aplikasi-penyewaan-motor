@@ -2,10 +2,11 @@
 
 Aplikasi web berbasis **Python (FastAPI)** dan **SQLite lokal (3NF)** yang disusun mengikuti **Proposal Proyek Sistem Informasi Penyewaan Motor Berbasis Web di Bali** dan alur **Gantt Chart**.
 
-## Status Tahap Saat Ini (Gantt Chart)
-- **Phase 1 & 2**: Inisiasi, Perencanaan, dan Perancangan Sistem (Selesai)
-- **Phase 3 (Aktif)**: Pengembangan Fitur Aplikasi — saat ini fokus pada **Admin Home / Dashboard (F-10)** yang terhubung ke struktur basis data 3NF lokal (`database/rental_motor_bali.db`) dengan data placeholder.
-- Modul lanjutan (`F-01` s/d `F-09`: Katalog, Pemesanan, Autentikasi/RBAC, Manajemen Motor, Manajemen Pesanan) disiapkan sebagai kerangka rute terencana (`501`) untuk tahap Gantt Chart berikutnya.
+## Evaluasi proposal
+
+Lihat [hasil evaluasi dan panduan uji](EVALUASI.md) untuk pemetaan F-01 sampai F-10,
+batas pengujian, serta cara menjalankan container dan memulihkan data.
+Aplikasi berisi akun demo dan simulasi pembayaran. Gunakan di lingkungan uji tertutup.
 
 ## Struktur Basis Data Lokal (3NF)
 File database disimpan secara lokal di `database/rental_motor_bali.db` (otomatis dibuat saat aplikasi dijalankan, dan diabaikan oleh `.gitignore`):

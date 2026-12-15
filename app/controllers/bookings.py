@@ -3,7 +3,7 @@
 from __future__ import annotations
 
 import json
-from datetime import datetime
+from datetime import datetime, timedelta, timezone
 from pathlib import Path
 from typing import Optional
 
@@ -107,9 +107,12 @@ def _generate_payment_reference(payment_method: str, payment_channel: str, booki
     return f"HUB-COD-{booking_code}"
 
 
+BALI_TIME = timezone(timedelta(hours=8))
+
+
 def _generate_booking_code(conn) -> str:
     """Generate a unique booking code formatted like BR-YYYYMMDD-NNN."""
-    prefix = f"BR-{datetime.now().strftime('%Y%m%d')}"
+    prefix = f"BR-{datetime.now(BALI_TIME).strftime('%Y%m%d')}"
     row = conn.execute(
         "SELECT COUNT(*) AS cnt FROM bookings WHERE booking_code LIKE ?",
         (f"{prefix}-%",),
@@ -118,8 +121,12 @@ def _generate_booking_code(conn) -> str:
     while True:
         candidate = f"{prefix}-{seq:03d}"
         exists = conn.execute(
-            "SELECT 1 FROM bookings WHERE booking_code = ?",
-            (candidate,),
+            """SELECT 1 FROM bookings WHERE booking_code = ?
+               UNION ALL
+               SELECT 1 FROM audit_logs WHERE action = 'CANCEL_AND_DELETE_BOOKING'
+                 AND json_extract(details, '$.booking_code') = ?
+               LIMIT 1""",
+            (candidate, candidate),
         ).fetchone()
         if exists is None:
             return candidate
@@ -293,7 +300,7 @@ async def list_bookings(
             conn,
             status_filter=booking_status,
             search=search,
-            email=current_user.email,
+            user_id=current_user.id,
         )
 
     db_items = [_hydrate_booking_item(dict(row), change_map.get(int(row["id"]))) for row in rows]
@@ -349,6 +356,7 @@ async def create_booking(
     duration_days = (payload.end_date - payload.start_date).days
 
     with get_write_connection() as conn:
+        conn.execute("BEGIN IMMEDIATE")
         motor = conn.execute(
             "SELECT id, brand, model, daily_rate, status FROM motors WHERE id = ?",
             (payload.motor_id,),
@@ -387,11 +395,13 @@ async def create_booking(
             raise HTTPException(
                 status_code=409,
                 detail=(
-                    f"Jadwal bentrok dengan pesanan {conflict['booking_code']} "
-                    f"({conflict['start_date']} s/d {conflict['end_date']}). "
+                    "Jadwal bentrok dengan pesanan lain. "
                     "Silakan pilih tanggal atau unit motor lain."
                 ),
             )
+
+        if payload.start_date < datetime.now(BALI_TIME).date():
+            raise HTTPException(400, "Tanggal mulai tidak boleh sebelum hari ini (WITA).")
 
         conn.execute(
             """
@@ -494,6 +504,7 @@ async def cancel_booking(
     client_ip = request.client.host if request.client else "unknown"
 
     with get_write_connection() as conn:
+        conn.execute("BEGIN IMMEDIATE")
         row = conn.execute(
             _BOOKING_SELECT + " WHERE UPPER(b.booking_code) = ?",
             (cleaned_code,),
@@ -600,6 +611,7 @@ async def request_booking_change(
     duration_days = (payload.end_date - payload.start_date).days
 
     with get_write_connection() as conn:
+        conn.execute("BEGIN IMMEDIATE")
         existing = conn.execute(
             "SELECT id, user_id, status FROM bookings WHERE UPPER(booking_code) = ?",
             (cleaned_code,),
@@ -670,11 +682,12 @@ async def request_booking_change(
             raise HTTPException(
                 status_code=409,
                 detail=(
-                    f"Jadwal bentrok dengan pesanan {conflict['booking_code']} "
-                    f"({conflict['start_date']} s/d {conflict['end_date']})."
+                    "Jadwal bentrok dengan pesanan lain. "
                 ),
             )
 
+        if payload.start_date < datetime.now(BALI_TIME).date():
+            raise HTTPException(400, "Tanggal mulai tidak boleh sebelum hari ini (WITA).")
         daily_rate_snapshot = int(motor["daily_rate"])
         total_cost = duration_days * daily_rate_snapshot
 

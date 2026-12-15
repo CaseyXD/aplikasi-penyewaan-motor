@@ -17,7 +17,7 @@ from app.auth import (
 from app.config import APP_NAME, APP_VERSION, ENVIRONMENT
 from app.database import get_write_connection
 from app.schemas import AccountDeleteRequest, AuthUserResponse, ProfileUpdateRequest
-from app.security import create_signed_token, hash_password
+from app.security import create_signed_token, hash_password, verify_signed_token
 
 BASE_DIR = Path(__file__).resolve().parent.parent.parent
 pages = Jinja2Templates(directory=str(BASE_DIR / "pages"))
@@ -86,6 +86,7 @@ async def update_profile(
     client_ip = request.client.host if request.client else "unknown"
 
     with get_write_connection() as conn:
+        conn.execute("BEGIN IMMEDIATE")
         conflict = conn.execute(
             "SELECT id FROM users WHERE LOWER(email) = LOWER(?) AND id != ?",
             (payload.email, current_user.id),
@@ -96,6 +97,13 @@ async def update_profile(
                 detail="Email tersebut sudah digunakan oleh akun lain.",
             )
 
+        session = verify_signed_token(request.cookies.get(SESSION_COOKIE_NAME, ""))
+        if not session or not session.get("sid"):
+            raise HTTPException(401, "Sesi telah berakhir.")
+        conn.execute(
+            "INSERT OR IGNORE INTO revoked_sessions VALUES (?, ?)",
+            (session["sid"], session["exp"]),
+        )
         if payload.new_password:
             pw_hash = hash_password(payload.new_password)
             conn.execute(
@@ -154,6 +162,13 @@ async def delete_account(
     _ = payload.confirmation
 
     with get_write_connection() as conn:
+        conn.execute("BEGIN IMMEDIATE")
+        if conn.execute(
+            """SELECT 1 FROM bookings WHERE user_id = ?
+               AND status IN ('Menunggu', 'Dikonfirmasi', 'Berjalan') LIMIT 1""",
+            (current_user.id,),
+        ).fetchone():
+            raise HTTPException(409, "Selesaikan atau batalkan pesanan aktif sebelum menghapus akun.")
         # Remove dependent booking change requests and bookings first to satisfy FK constraints
         conn.execute(
             """

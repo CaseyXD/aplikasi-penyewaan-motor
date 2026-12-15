@@ -1,0 +1,24 @@
+services:
+  web:
+    build: .
+    ports:
+      - "127.0.0.1:8000:8000"
+    environment:
+      APP_SECRET_KEY: ${APP_SECRET_KEY:-}
+    volumes:
+      - rental:/srv/ride/database
+  backup:
+    build: .
+    command: ["python", "backup.py", "--daily"]
+    healthcheck:
+      disable: true
+    depends_on:
+      web:
+        condition: service_healthy
+    restart: unless-stopped
+    volumes:
+      - rental:/srv/ride/database
+      - archives:/srv/ride/database/archives
+volumes:
+  rental:
+  archives:

@@ -37,7 +37,7 @@
         if (!src) {
             const empty = document.createElement("div");
             empty.className = "gallery-empty";
-            empty.textContent = "Foto armada belum tersedia";
+            empty.textContent = catalogText("Foto armada belum tersedia");
             el.galleryMain.appendChild(empty);
             return;
         }
@@ -92,7 +92,7 @@
             const row = document.createElement("div");
             row.className = "detail-spec-item";
             const dt = document.createElement("dt");
-            dt.textContent = label;
+            dt.textContent = catalogText(label);
             const dd = document.createElement("dd");
             dd.textContent = val;
             row.append(dt, dd);
@@ -121,10 +121,10 @@
             // Hero info
             el.brandBadge.textContent = m.brand && m.brand !== "-" ? m.brand : "BaliRide";
             el.title.textContent = fullName;
-            el.statusPill.textContent = m.status;
+            el.statusPill.textContent = catalogText(m.status);
             el.statusPill.className = "pill pill-" + m.status;
-            el.plate.textContent = "Plat " + m.plate_number;
-            el.year.textContent = "Tahun " + m.year;
+            el.plate.textContent = catalogText("Plat ") + m.plate_number;
+            el.year.textContent = catalogText("Tahun ") + m.year;
             el.price.textContent = idrFormatter.format(m.daily_rate);
             el.category.textContent = m.category_name;
             el.transmission.textContent = m.transmission;
@@ -133,14 +133,14 @@
             // Booked ranges
             el.bookedRanges.replaceChildren();
             if (!m.booked_ranges || !m.booked_ranges.length) {
-                el.bookedRanges.textContent = "Belum ada jadwal terpesan (siap disewa).";
+                el.bookedRanges.textContent = catalogText("Belum ada jadwal terpesan (siap disewa).");
             } else {
                 const list = document.createElement("div");
                 list.className = "detail-schedule-chips";
                 m.booked_ranges.forEach((rng) => {
                     const chip = document.createElement("span");
                     chip.className = "pill pill-" + rng.status;
-                    chip.textContent = rng.start_date + " s/d " + rng.end_date + " (" + rng.status + ")";
+                    chip.textContent = rng.start_date + catalogText(" s/d ") + rng.end_date + " (" + catalogText(rng.status) + ")";
                     list.appendChild(chip);
                 });
                 el.bookedRanges.appendChild(list);
@@ -156,7 +156,7 @@
             }
 
             if (m.status === "Perawatan") {
-                el.rentBtn.textContent = "Sedang Perawatan";
+                el.rentBtn.textContent = catalogText("Sedang Perawatan");
                 el.rentBtn.className = "btn-disabled btn-cta-lg";
                 el.rentBtn.removeAttribute("href");
             } else {
@@ -168,6 +168,7 @@
             renderSpecGrid(m);
             el.description.textContent = (m.description && m.description.trim())
                 ? m.description
+                : document.documentElement.lang === "en" ? (m.specs_summary || fullName)
                 : (m.specs_summary ? "Unit " + fullName + " (" + m.specs_summary + "). Siap disewa untuk area Bali." : "Unit " + fullName + " siap disewa untuk perjalanan Anda di Bali.");
         } catch (err) {
             el.error.textContent = err.message;

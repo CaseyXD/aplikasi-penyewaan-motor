@@ -410,6 +410,21 @@
             const row = document.createElement("div");
             row.className = "action-btn-row";
 
+            if (b.status === "Dikonfirmasi") {
+                const start = document.createElement("button");
+                start.type = "button";
+                start.className = "btn-confirm-sm";
+                start.textContent = "Mulai Sewa";
+                start.addEventListener("click", () => openConfirmModal({
+                    url: "/api/v1/admin/bookings/" + encodeURIComponent(b.booking_code) + "/start",
+                    title: "Mulai sewa " + b.booking_code,
+                    subtitle: "Pastikan motor sudah diserahkan kepada pelanggan.",
+                    details: [["Pelanggan", b.customer_name], ["Unit", b.plate_number]],
+                    warning: "Status pesanan akan berubah menjadi Berjalan.",
+                    submitLabel: "Ya, Mulai Sewa",
+                }));
+                row.appendChild(start);
+            }
             const completeBtn = document.createElement("button");
             completeBtn.type = "button";
             completeBtn.className = "btn-complete-sm";

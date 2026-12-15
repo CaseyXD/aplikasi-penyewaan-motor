@@ -44,6 +44,10 @@ def get_current_user_optional(request: Request) -> Optional[AuthUserResponse]:
         return None
 
     with get_read_connection() as conn:
+        if not payload.get("sid") or conn.execute(
+            "SELECT 1 FROM revoked_sessions WHERE sid = ?", (payload["sid"],)
+        ).fetchone():
+            return None
         row = conn.execute(
             """
             SELECT id, full_name, email, phone, role, is_active

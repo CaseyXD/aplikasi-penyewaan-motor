@@ -14,6 +14,11 @@ from app.database import get_write_connection
 from app.security import hash_password
 
 SCHEMA_SQL = """
+CREATE TABLE IF NOT EXISTS revoked_sessions (
+    sid TEXT PRIMARY KEY,
+    expires INTEGER NOT NULL
+);
+
 CREATE TABLE IF NOT EXISTS users (
     id INTEGER PRIMARY KEY AUTOINCREMENT,
     full_name TEXT NOT NULL,

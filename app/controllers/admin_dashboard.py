@@ -81,6 +81,11 @@ async def health_check() -> dict[str, str]:
 
 
 @router.get(
+    "/api/v1/admin/orders",
+    summary="F-09 Pesanan dan ringkasan dashboard",
+    dependencies=[Depends(require_admin_api)],
+)
+@router.get(
     "/api/v1/admin/dashboard",
     response_model=AdminDashboardResponse,
     summary="Ringkasan Dashboard Admin & Notifikasi (F-10)",
@@ -103,13 +108,15 @@ async def get_admin_dashboard_data(
             "SELECT status, COUNT(*) AS cnt FROM bookings GROUP BY status"
         ).fetchall()
         order_counts = {row["status"]: row["cnt"] for row in status_rows}
-        cancelled_history_all = load_cancelled_booking_history(conn, limit=200)
+        cancelled_count = conn.execute(
+            "SELECT COUNT(*) FROM audit_logs WHERE action = 'CANCEL_AND_DELETE_BOOKING'"
+        ).fetchone()[0]
         orders_by_status = OrderStatusSummary(
             Menunggu=order_counts.get("Menunggu", 0),
             Dikonfirmasi=order_counts.get("Dikonfirmasi", 0),
             Berjalan=order_counts.get("Berjalan", 0),
             Selesai=order_counts.get("Selesai", 0),
-            Dibatalkan=order_counts.get("Dibatalkan", 0) + len(cancelled_history_all),
+            Dibatalkan=order_counts.get("Dibatalkan", 0) + cancelled_count,
         )
 
         rev_row = conn.execute(
@@ -259,7 +266,7 @@ async def get_admin_dashboard_data(
         audit_count = conn.execute("SELECT COUNT(*) AS cnt FROM audit_logs").fetchone()["cnt"]
 
         kpi = DashboardKPI(
-            total_orders=rev_row["total_orders"] + len(cancelled_history_all),
+            total_orders=rev_row["total_orders"] + cancelled_count,
             active_orders=orders_by_status.Berjalan + orders_by_status.Dikonfirmasi,
             pending_orders=orders_by_status.Menunggu,
             total_revenue_idr=rev_row["total_revenue"],
@@ -303,6 +310,7 @@ async def mark_notification_read(
     _admin: AuthUserResponse = Depends(require_admin_api),
 ) -> dict[str, str]:
     with get_write_connection() as conn:
+        conn.execute("BEGIN IMMEDIATE")
         cur = conn.execute(
             "UPDATE admin_notifications SET is_read = 1 WHERE id = ?",
             (notif_id,),
@@ -320,6 +328,7 @@ async def mark_all_notifications_read(
     _admin: AuthUserResponse = Depends(require_admin_api),
 ) -> dict[str, str]:
     with get_write_connection() as conn:
+        conn.execute("BEGIN IMMEDIATE")
         conn.execute("UPDATE admin_notifications SET is_read = 1 WHERE is_read = 0")
     return {"message": "Semua notifikasi telah ditandai sudah dibaca."}
 
@@ -339,6 +348,7 @@ async def confirm_booking(
     client_ip = request.client.host if request.client else "unknown"
 
     with get_write_connection() as conn:
+        conn.execute("BEGIN IMMEDIATE")
         row = conn.execute(
             """
             SELECT b.id, b.booking_code, b.motor_id, b.status, m.status AS motor_status
@@ -422,6 +432,7 @@ async def reject_booking(
     client_ip = request.client.host if request.client else "unknown"
 
     with get_write_connection() as conn:
+        conn.execute("BEGIN IMMEDIATE")
         row = conn.execute(
             """
             SELECT b.id, b.motor_id, b.status, m.status AS motor_status
@@ -439,6 +450,12 @@ async def reject_booking(
                 detail="Hanya pesanan berstatus 'Menunggu' yang dapat ditolak.",
             )
 
+        if conn.execute(
+            """SELECT 1 FROM booking_change_requests
+               WHERE booking_id = ? AND request_status = 'Menunggu Konfirmasi'""",
+            (row["id"],),
+        ).fetchone():
+            raise HTTPException(409, "Selesaikan permintaan perubahan jadwal terlebih dahulu.")
         conn.execute(
             "UPDATE bookings SET status = 'Dibatalkan', updated_at = datetime('now') WHERE id = ?",
             (row["id"],),
@@ -464,6 +481,45 @@ async def reject_booking(
     )
 
 
+@router.post("/api/v1/admin/bookings/{booking_code}/start")
+async def start_booking(
+    booking_code: str,
+    request: Request,
+    admin_user: AuthUserResponse = Depends(require_admin_api),
+) -> AdminBookingActionResponse:
+    code = booking_code.strip().upper()
+    with get_write_connection() as conn:
+        conn.execute("BEGIN IMMEDIATE")
+        row = conn.execute(
+            "SELECT id, motor_id, status FROM bookings WHERE booking_code = ?", (code,)
+        ).fetchone()
+        if not row:
+            raise HTTPException(404, "Kode booking tidak ditemukan.")
+        if row["status"] != "Dikonfirmasi":
+            raise HTTPException(409, "Pesanan harus dikonfirmasi sebelum serah terima.")
+        updated = conn.execute(
+            """UPDATE motors SET status = 'Disewa', updated_at = datetime('now')
+               WHERE id = ? AND status != 'Perawatan' AND NOT EXISTS (
+                 SELECT 1 FROM bookings WHERE motor_id = motors.id AND status = 'Berjalan'
+               )""", (row["motor_id"],)
+        )
+        if not updated.rowcount:
+            raise HTTPException(409, "Motor masih digunakan atau dalam perawatan.")
+        conn.execute(
+            "UPDATE bookings SET status = 'Berjalan', updated_at = datetime('now') WHERE id = ?",
+            (row["id"],),
+        )
+        conn.execute(
+            """INSERT INTO audit_logs (user_id, action, target_table, target_id, ip_address, details)
+               VALUES (?, 'START_RENTAL', 'bookings', ?, ?, ?)""",
+            (admin_user.id, str(row["id"]), request.client.host if request.client else "unknown", code),
+        )
+    return AdminBookingActionResponse(
+        message="Serah terima tercatat.", booking_code=code,
+        booking_status="Berjalan", motor_status="Disewa",
+    )
+
+
 @router.post(
     "/api/v1/admin/bookings/{booking_code}/complete",
     response_model=AdminBookingActionResponse,
@@ -478,6 +534,7 @@ async def complete_booking(
     client_ip = request.client.host if request.client else "unknown"
 
     with get_write_connection() as conn:
+        conn.execute("BEGIN IMMEDIATE")
         row = conn.execute(
             """
             SELECT b.id, b.motor_id, b.status, m.status AS motor_status
@@ -547,6 +604,7 @@ async def approve_change_request(
     client_ip = request.client.host if request.client else "unknown"
 
     with get_write_connection() as conn:
+        conn.execute("BEGIN IMMEDIATE")
         booking = conn.execute(
             "SELECT id, motor_id FROM bookings WHERE UPPER(booking_code) = ?",
             (cleaned_code,),
@@ -701,6 +759,7 @@ async def reject_change_request(
     client_ip = request.client.host if request.client else "unknown"
 
     with get_write_connection() as conn:
+        conn.execute("BEGIN IMMEDIATE")
         booking = conn.execute(
             """
             SELECT b.id, m.status AS motor_status

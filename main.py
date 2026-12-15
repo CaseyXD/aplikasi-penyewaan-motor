@@ -19,7 +19,6 @@ from app.controllers.admin_motors import router as admin_motors_router
 from app.controllers.auth import router as auth_router
 from app.controllers.bookings import router as bookings_router
 from app.controllers.catalog import router as catalog_router
-from app.controllers.placeholders import router as placeholders_router
 from app.controllers.profile import router as profile_router
 from app.schema import init_db
 from app.security import RateLimitMiddleware, SecurityHeadersMiddleware
@@ -40,7 +39,7 @@ app = FastAPI(
     version=APP_VERSION,
     description=(
         "Sistem Informasi Penyewaan Motor Berbasis Web di Bali. "
-        "Tahap saat ini: Admin Home / Dashboard (F-10) terhubung dengan struktur database lokal 3NF yang diamankan."
+        "Katalog, pemesanan, akun pelanggan, pengelolaan armada dan dashboard admin."
     ),
     lifespan=lifespan,
 )
@@ -59,7 +58,6 @@ app.include_router(admin_motors_router)
 app.include_router(catalog_router)
 app.include_router(bookings_router)
 app.include_router(profile_router)
-app.include_router(placeholders_router)
 
 
 @app.exception_handler(AuthRedirectException)

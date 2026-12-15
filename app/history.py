@@ -12,7 +12,7 @@ def load_cancelled_booking_history(
     *,
     status_filter: Optional[str] = None,
     search: Optional[str] = None,
-    email: Optional[str] = None,
+    user_id: Optional[int] = None,
     limit: int = 50,
 ) -> list[dict[str, Any]]:
     """Return cancelled booking snapshots stored in audit_logs after deletion from bookings."""
@@ -24,14 +24,13 @@ def load_cancelled_booking_history(
         SELECT details
         FROM audit_logs
         WHERE action = 'CANCEL_AND_DELETE_BOOKING'
+          AND (? IS NULL OR user_id = ?)
         ORDER BY id DESC
-        LIMIT ?
         """,
-        (limit,),
-    ).fetchall()
+        (user_id, user_id),
+    )
 
     search_q = search.strip().lower() if search and search.strip() else ""
-    email_q = email.strip().lower() if email and email.strip() else ""
     items: list[dict[str, Any]] = []
 
     for row in rows:
@@ -40,9 +39,6 @@ def load_cancelled_booking_history(
         except Exception:
             continue
         if not isinstance(item, dict) or "booking_code" not in item:
-            continue
-
-        if email_q and str(item.get("customer_email", "")).lower() != email_q:
             continue
 
         if search_q:
@@ -54,6 +50,8 @@ def load_cancelled_booking_history(
                 continue
 
         items.append(item)
+        if len(items) >= limit:
+            break
 
     return items
 
