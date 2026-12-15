@@ -94,31 +94,21 @@ body {
     line-height: 1.55;
 }
 
-.role-info-list {
+#login-password-err:empty {
+    display: none;
+}
+
+.debug-actions {
     display: flex;
-    flex-direction: column;
-    gap: 0.75rem;
-}
-
-.role-info-card {
-    background: rgba(255, 255, 255, 0.06);
-    border: 1px solid rgba(255, 255, 255, 0.1);
-    border-radius: 10px;
-    padding: 0.75rem 0.9rem;
-    font-size: 0.82rem;
-}
-
-.role-info-card strong {
-    display: block;
-    color: #5eead4;
-    margin-bottom: 0.2rem;
+    flex-wrap: wrap;
+    gap: 0.5rem;
+    margin-top: 0.15rem;
 }
 
 .demo-btn {
-    margin-top: 0.45rem;
-    background: rgba(13, 148, 136, 0.25);
-    color: #ccfbf1;
-    border: 1px solid rgba(94, 234, 212, 0.35);
+    background: transparent;
+    color: #0f766e;
+    border: 1px solid #5baea5;
     border-radius: 6px;
     padding: 0.3rem 0.6rem;
     font: inherit;
@@ -127,8 +117,10 @@ body {
     cursor: pointer;
 }
 
-.demo-btn:hover {
-    background: rgba(13, 148, 136, 0.45);
+.demo-btn:hover,
+.demo-btn:focus-visible {
+    background: #f0fdfa;
+    border-color: #0f766e;
 }
 
 .auth-main {
@@ -293,5 +285,79 @@ body {
 @media (max-width: 780px) {
     .auth-shell {
         grid-template-columns: 1fr;
+    }
+}
+
+body {
+    min-height: 100vh;
+    margin: 0;
+    padding: 24px;
+    box-sizing: border-box;
+    display: flex;
+    justify-content: center;
+    align-items: center;
+}
+
+.auth-shell {
+    display: block;
+    width: 100%;
+    max-width: 460px;
+    min-height: unset;
+    margin: auto;
+    padding: 0;
+    border-radius: 16px;
+    box-sizing: border-box;
+    overflow: hidden;
+}
+
+.auth-main {
+    width: 100%;
+    padding: 32px;
+    box-sizing: border-box;
+    background: #ffffff;
+}
+
+.brand {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    text-align: center;
+    gap: 6px;
+    margin-bottom: 28px;
+}
+
+.brand-mark {
+    display: flex;
+    justify-content: center;
+    align-items: center;
+    width: 64px;
+    height: 64px;
+    border-radius: 16px;
+    background: #0d9488;
+    color: #ffffff;
+    font-size: 24px;
+    font-weight: 700;
+}
+
+.brand-title {
+    font-size: 28px;
+    font-weight: 700;
+    color: #0f172a;
+}
+
+.brand-sub {
+    font-size: 13px;
+    color: #64748b;
+}
+
+.auth-form,
+.tab-row {
+    width: 100%;
+    max-width: none;
+}
+
+@media (max-width: 480px) {
+    .auth-main {
+        padding: 24px;
     }
 }

@@ -1,14 +1,16 @@
 <!DOCTYPE html>
 <html lang="id">
+
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>Masuk — {{ app_name }}</title>
-    <link rel="stylesheet" href="/static/css/auth.css">
+    <link rel="stylesheet" href="/static/css/auth.css?v=20261215-1">
 </head>
+
 <body>
     <main class="auth-shell">
-        <aside class="auth-aside">
+        <!-- <aside class="auth-aside">
             <div>
                 <div class="brand">
                     <div class="brand-mark">BR</div>
@@ -23,27 +25,21 @@
                 <h1>Portal Masuk Terpisah Admin &amp; Pembeli</h1>
                 <p>Akses sistem dipisahkan berdasarkan peran akun. Pengelola diarahkan khusus ke Dashboard Admin, sedangkan Pembeli diarahkan ke Katalog Motor &amp; Pemesanan.</p>
             </div>
-
-            <div class="role-info-list">
-                <div class="role-info-card">
-                    <strong>Akun Admin (Dashboard Pengelola)</strong>
-                    <div>Email: <code>admin@baliride.id</code></div>
-                    <div>Sandi: <code>AdminBali2026!</code></div>
-                    <button type="button" class="demo-btn" data-email="admin@baliride.id" data-pass="AdminBali2026!">Isi Kredensial Admin</button>
-                </div>
-                <div class="role-info-card">
-                    <strong>Akun Pembeli (Katalog &amp; Pemesanan)</strong>
-                    <div>Email: <code>krishna_kc@baliride.id</code></div>
-                    <div>Sandi: <code>PembeliBali2026!</code></div>
-                    <button type="button" class="demo-btn" data-email="krishna_kc@baliride.id" data-pass="PembeliBali2026!">Isi Kredensial Pembeli</button>
-                </div>
-            </div>
-        </aside>
+        </aside> -->
 
         <section class="auth-main">
+
+            <div class="brand">
+                <div class="brand-mark">BR</div>
+                <div class="brand-title">BaliRide</div>
+                <div class="brand-sub">Sistem Penyewaan Motor Bali</div>
+            </div>
+
             <div class="tab-row" role="tablist">
-                <button type="button" id="tab-login" class="tab-btn active" role="tab" aria-selected="true">Masuk (Login)</button>
-                <button type="button" id="tab-register" class="tab-btn" role="tab" aria-selected="false">Daftar Pembeli Baru</button>
+                <button type="button" id="tab-login" class="tab-btn active" role="tab" aria-selected="true">Masuk
+                    (Login)</button>
+                <button type="button" id="tab-register" class="tab-btn" role="tab" aria-selected="false">Daftar Pembeli
+                    Baru</button>
             </div>
 
             <div id="auth-alert" class="alert hidden" role="alert"></div>
@@ -57,8 +53,15 @@
 
                 <div class="field-group">
                     <label for="login-password">Kata Sandi *</label>
-                    <input type="password" id="login-password" autocomplete="current-password" minlength="8" placeholder="Minimal 8 karakter" required>
+                    <input type="password" id="login-password" autocomplete="current-password" minlength="8"
+                        placeholder="Minimal 8 karakter" required>
                     <span class="field-error" id="login-password-err"></span>
+                    <div class="debug-actions">
+                        <button type="button" class="demo-btn" data-email="admin@baliride.id"
+                            data-pass="AdminBali2026!">Debug Admin</button>
+                        <button type="button" class="demo-btn" data-email="krishna_kc@baliride.id"
+                            data-pass="PembeliBali2026!">Debug Pembeli</button>
+                    </div>
                 </div>
 
                 <button type="submit" id="login-submit-btn" class="btn-primary">Masuk ke Portal</button>
@@ -67,7 +70,8 @@
             <form id="register-form" class="auth-form hidden" novalidate>
                 <div class="field-group">
                     <label for="reg-name">Nama Lengkap *</label>
-                    <input type="text" id="reg-name" minlength="2" maxlength="100" placeholder="Nama lengkap Anda" required>
+                    <input type="text" id="reg-name" minlength="2" maxlength="100" placeholder="Nama lengkap Anda"
+                        required>
                     <span class="field-error" id="reg-name-err"></span>
                 </div>
 
@@ -85,7 +89,8 @@
 
                 <div class="field-group">
                     <label for="reg-password">Kata Sandi (Min. 8 karakter) *</label>
-                    <input type="password" id="reg-password" autocomplete="new-password" minlength="8" placeholder="Minimal 8 karakter" required>
+                    <input type="password" id="reg-password" autocomplete="new-password" minlength="8"
+                        placeholder="Minimal 8 karakter" required>
                     <span class="field-error" id="reg-password-err"></span>
                 </div>
 
@@ -96,4 +101,5 @@
 
     <script src="/static/js/login.js"></script>
 </body>
+
 </html>
