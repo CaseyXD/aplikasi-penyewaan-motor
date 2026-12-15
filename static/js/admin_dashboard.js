@@ -90,6 +90,7 @@
             subtitle: "Verifikasi pesanan pembeli sebelum unit diserahkan / berstatus Disewa.",
             details: [
                 ["Pelanggan", b.customer_name + " (" + b.customer_phone + ")"],
+                ["Dokumen", b.account_document_status === "Valid" ? "✓ Valid · Terverifikasi" : b.account_document_status],
                 ["Unit Motor", b.motor_name + " • " + b.plate_number],
                 ["Jadwal Sewa", b.start_date + " s/d " + b.end_date + " (" + b.duration_days + " hari)"],
                 ["Total Biaya", idrFormatter.format(b.total_cost)],
@@ -272,7 +273,7 @@
                     const confirmBtn = document.createElement("button");
                     confirmBtn.type = "button";
                     confirmBtn.className = "btn-confirm-sm";
-                    confirmBtn.textContent = "Konfirmasi (Disewa)";
+                    confirmBtn.textContent = "Konfirmasi";
                     confirmBtn.addEventListener("click", () => promptConfirmBooking(booking));
 
                     const rejectBtn = document.createElement("button");
@@ -395,7 +396,7 @@
             const confirmBtn = document.createElement("button");
             confirmBtn.type = "button";
             confirmBtn.className = "btn-confirm-sm";
-            confirmBtn.textContent = "Konfirmasi (Disewa)";
+            confirmBtn.textContent = "Konfirmasi";
             confirmBtn.addEventListener("click", () => promptConfirmBooking(b));
 
             const rejectBtn = document.createElement("button");
@@ -410,7 +411,7 @@
             const row = document.createElement("div");
             row.className = "action-btn-row";
 
-            if (b.status === "Dikonfirmasi") {
+            if (b.status === "Dikonfirmasi" && b.payment_status === "Lunas") {
                 const start = document.createElement("button");
                 start.type = "button";
                 start.className = "btn-confirm-sm";
@@ -424,6 +425,10 @@
                     submitLabel: "Ya, Mulai Sewa",
                 }));
                 row.appendChild(start);
+            } else if (b.status === "Dikonfirmasi") {
+                const pending = document.createElement("small");
+                pending.textContent = "Menunggu Pembayaran";
+                row.appendChild(pending);
             }
             const completeBtn = document.createElement("button");
             completeBtn.type = "button";
@@ -461,8 +466,6 @@
             const tr = document.createElement("tr");
             const statusLabel = b.pending_change_request
                 ? "Menunggu Konfirmasi"
-                : b.status === "Dikonfirmasi"
-                ? "Dikonfirmasi (Disewa)"
                 : b.status;
 
             const statusTd = document.createElement("td");
@@ -472,7 +475,7 @@
             statusTd.appendChild(span);
             if (b.account_document_status) {
                 const doc = document.createElement(b.document_id ? "a" : "small");
-                doc.textContent = "Dokumen: " + b.account_document_status;
+                doc.textContent = b.account_document_status === "Valid" ? "✓ Terverifikasi" : "Dokumen: " + b.account_document_status;
                 if (b.document_id) doc.href = "/admin/dokumen#doc-" + b.document_id;
                 doc.className = "ride-doc-link";
                 statusTd.appendChild(doc);
@@ -507,7 +510,78 @@
         });
     }
 
+    function verificationCard(title, detail, label, href, warning = false) {
+        const card = document.createElement("div");
+        card.className = warning ? "notif-item unread" : "notif-item";
+        const copy = document.createElement("div");
+        const heading = document.createElement("div");
+        heading.className = "notif-title";
+        heading.textContent = title;
+        heading.translate = warning;
+        const message = document.createElement("div");
+        message.className = "notif-msg";
+        message.translate = false;
+        message.textContent = detail;
+        copy.append(heading, message);
+        const link = document.createElement("a");
+        link.className = warning ? "btn-secondary-sm" : "btn-confirm-sm";
+        link.href = href;
+        link.textContent = label;
+        card.append(copy, link);
+        return card;
+    }
+
+    let lastQueue = "";
+    let loadingQueue = false;
+    async function refreshVerifications() {
+        if (loadingQueue || document.hidden) return;
+        loadingQueue = true;
+        const error = document.getElementById("verification-error");
+        const list = document.getElementById("verification-list");
+        try {
+            const response = await fetch("/api/v1/admin/documents/pending", {cache: "no-store"});
+            if (!response.ok) throw Error(response.status);
+            const requests = await response.json();
+            error.hidden = true;
+            const signature = JSON.stringify(requests);
+            if (signature === lastQueue) return;
+            const warning = document.getElementById("verification-warning");
+            const count = document.getElementById("verification-count");
+            count.hidden = !requests.length;
+            count.textContent = String(requests.length);
+            warning.replaceChildren();
+            if (requests.length) {
+                const names = requests.slice(0, 3).map(r => r.full_name).join(", ");
+                warning.append(verificationCard("Pembeli menunggu verifikasi", names +
+                    (requests.length > 3 ? " …" : "") + " (" + requests.length + ")",
+                    "Lihat antrean", "#verification-queue", true));
+                list.replaceChildren(...requests.map(r => verificationCard(
+                    r.full_name + " · #" + r.id,
+                    (r.kind === "local" ? "KTP" : "ID luar negeri") + " · " + r.licence + " · " + r.submitted_wita + " WITA",
+                    "Periksa dokumen", "/admin/dokumen#doc-" + r.id
+                )));
+            } else {
+                const empty = document.createElement("div");
+                empty.className = "empty-cell";
+                empty.textContent = "Tidak ada pengajuan yang menunggu verifikasi.";
+                list.replaceChildren(empty);
+            }
+            lastQueue = signature;
+        } catch {
+            if (!lastQueue) list.replaceChildren();
+            error.hidden = false;
+        } finally {
+            loadingQueue = false;
+        }
+    }
+    setInterval(refreshVerifications, 15000);
+    document.addEventListener("visibilitychange", refreshVerifications);
+    window.addEventListener("pageshow", event => {
+        if (event.persisted) refreshVerifications();
+    });
+
     async function loadDashboard() {
+        refreshVerifications();
         const params = new URLSearchParams();
         if (elements.statusFilter.value) {
             params.set("status", elements.statusFilter.value);

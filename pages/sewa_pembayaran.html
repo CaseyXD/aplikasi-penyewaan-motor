@@ -76,14 +76,14 @@
                             <h2>Status Validasi Dokumen Penyewa</h2>
                             <p class="panel-sub">Verifikasi KTP &amp; SIM C untuk keamanan penyewaan unit.</p>
                         </div>
-                        <span class="doc-badge-valid" id="doc-status-badge">&#10003; Valid</span>
+                        <span class="doc-badge-valid" id="doc-status-badge">…</span>
                     </div>
 
                     <div class="doc-valid-card">
                         <div>
-                            <div class="doc-valid-title" id="doc-valid-title">Dokumen Tervalidasi (Sementara)</div>
+                            <div class="doc-valid-title" id="doc-valid-title">Validasi dokumen sewa</div>
                             <div class="doc-valid-desc">
-                                KTP &amp; SIM C untuk akun <strong>{{ buyer_username }}</strong> disetel <strong>Valid</strong> secara sementara karena halaman validasi dokumen lengkap belum dikembangkan.
+                                <a href="/dokumen">Lihat dokumen saya</a>
                             </div>
                         </div>
                     </div>
@@ -108,7 +108,7 @@
 
                     <div id="qris-preview-box" class="qris-card-box hidden">
                         <div style="font-weight:700; font-size:0.9rem;">QRIS BaliRide Official</div>
-                        <div class="qris-matrix" aria-hidden="true"></div>
+                        <img class="qris-matrix" src="/static/payment-qr.png" alt="Kode QR pembayaran">
                         <div style="font-size:0.8rem; color:var(--muted);">Scan kode QR di atas lewat GoPay, OVO, DANA, ShopeePay, BCA Mobile, Livin', atau BRImo.</div>
                     </div>
 

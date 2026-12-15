@@ -451,6 +451,15 @@ th {
     border-left: 4px solid #f59e0b;
 }
 
+.verification-panel { border-left: 4px solid var(--primary); }
+#verification-warning:not(:empty) { margin-bottom: .6rem; }
+#verification-warning .notif-item, .verification-panel .notif-item {
+    align-items: center;
+    flex-wrap: wrap;
+    overflow-wrap: anywhere;
+}
+#verification-warning a, .verification-panel .btn-confirm-sm { text-decoration: none; }
+
 .notif-badge {
     background: var(--warn-bg);
     color: var(--warn-text);

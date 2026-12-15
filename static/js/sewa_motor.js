@@ -356,6 +356,18 @@
                 body: JSON.stringify(payload),
             });
             const body = await res.json();
+            if (res.status === 403) {
+                setAlert(el.feedback, "warn", body.error.message);
+                const link = document.createElement("a");
+                link.href = "/dokumen";
+                link.target = "_blank";
+                link.rel = "noopener";
+                link.textContent = "Buka dokumen";
+                el.feedback.append(" ", link);
+                el.feedback.scrollIntoView({block: "center"});
+                el.submitBtn.disabled = false;
+                return;
+            }
             if (!res.ok) {
                 throw new Error((body.error && body.error.message) || "Gagal membuat pemesanan.");
             }

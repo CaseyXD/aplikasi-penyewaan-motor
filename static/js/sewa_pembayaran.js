@@ -93,7 +93,12 @@
     }
 
     function renderBooking(b) {
-        el.docBadge.textContent = "✓ " + (b.document_status || "Valid");
+        const valid = b.document_status === "Valid";
+        el.docBadge.dataset.status = b.document_status;
+        el.docBadge.textContent = valid ? "✓ Terverifikasi" : b.document_status;
+        const title = document.getElementById("doc-valid-title");
+        title.closest(".doc-valid-card").dataset.status = b.document_status;
+        title.textContent = valid ? "Dokumen Anda valid" : "Dokumen Anda belum valid";
         el.payMethodHeading.textContent = "Cara Bayar: " + b.payment_method;
         el.payChannelSub.textContent = "Channel: " + b.payment_channel;
         el.refCode.textContent = b.payment_reference || b.booking_code;

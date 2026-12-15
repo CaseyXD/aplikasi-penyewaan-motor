@@ -24,7 +24,7 @@
     </div>
 </header>
 <main class="doc-page">
-    <div class="doc-line"><h1>Dokumen sewa</h1><strong class="doc-status">{{ doc.status if doc else 'Belum diajukan' }}</strong></div>
+    <div class="doc-line"><h1>Dokumen sewa</h1><strong class="doc-status" data-status="{{ doc.status if doc else 'Belum diajukan' }}">{{ doc.status if doc else 'Belum diajukan' }}</strong></div>
     <p>Admin memeriksa kelengkapan dokumen. Hasil pemeriksaan masuk ke notifikasi Anda.</p>
     {% if doc %}
     <section class="doc-card">
@@ -37,8 +37,11 @@
         <div class="doc-line">
             <h2>Identitas penyewa</h2>
             <div class="doc-tools">
-                <button type="button" data-kind="local">Debug lokal</button>
-                <button type="button" data-kind="foreign">Debug asing</button>
+                {% if doc %}
+                <button type="button" data-reset="/api/v1/documents/{{ doc.id }}/debug-reset">Debug reset</button>
+                {% endif %}
+                <button type="button" data-kind="local" title="Kirim simulasi KTP, SIM C, dan alamat">Debug lokal</button>
+                <button type="button" data-kind="foreign" title="Kirim simulasi ID, SIM, paspor, dan boarding pass">Debug asing</button>
             </div>
         </div>
         <div class="doc-grid">

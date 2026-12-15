@@ -99,6 +99,7 @@
                         <div class="profile-avatar-col">
                             <div class="profile-big-avatar" id="big-avatar">{{ (buyer_username[:2] if buyer_username else 'BR')|upper }}</div>
                             <div class="profile-avatar-name" id="card-username">{{ buyer_username }}</div>
+                            <a class="doc-status" id="account-document" href="/dokumen">Memuat status dokumen...</a>
                             <div class="profile-avatar-sub" id="card-email">{{ buyer_email }}</div>
                             {% include "avatar_editor.html" %}
                         </div>

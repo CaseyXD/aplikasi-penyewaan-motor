@@ -1918,6 +1918,14 @@ a.buyer-pill:hover {
     display: block;
 }
 
+[data-status]:is(.doc-valid-card, .doc-badge-valid, .receipt-pill):not([data-status="Valid"]) {
+    background: #fef2f2;
+    border-color: #fecaca;
+    color: #991b1b;
+}
+.doc-valid-card[data-status]:not([data-status="Valid"]) :is(.doc-valid-title, .doc-valid-desc) {
+    color: inherit;
+}
 .doc-valid-card {
     background: #f0fdf4;
     border: 1px solid #bbf7d0;
@@ -2075,15 +2083,11 @@ a.buyer-pill:hover {
 }
 
 .qris-matrix {
-    width: 148px;
-    height: 148px;
+    display: block;
+    width: 230px;
+    max-width: 100%;
+    height: auto;
     margin: 0.65rem auto;
-    border: 8px solid #0f172a;
-    border-radius: 10px;
-    background:
-        repeating-linear-gradient(90deg, #0f172a 0 8px, #ffffff 8px 16px),
-        repeating-linear-gradient(0deg, #0f172a 0 8px, #ffffff 8px 16px);
-    background-blend-mode: difference;
 }
 
 .guide-steps {

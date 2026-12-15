@@ -153,6 +153,7 @@ async def get_admin_dashboard_data(
                 u.phone AS customer_phone,
                 d.id AS document_id,
                 COALESCE(d.status, 'Belum diajukan') AS account_document_status,
+                b.payment_status,
                 (m.brand || ' ' || m.model) AS motor_name,
                 m.plate_number,
                 m.status AS motor_status,
@@ -494,12 +495,14 @@ async def start_booking(
     with get_write_connection() as conn:
         conn.execute("BEGIN IMMEDIATE")
         row = conn.execute(
-            "SELECT id, motor_id, status FROM bookings WHERE booking_code = ?", (code,)
+            "SELECT id, motor_id, status, payment_status FROM bookings WHERE booking_code = ?", (code,)
         ).fetchone()
         if not row:
             raise HTTPException(404, "Kode booking tidak ditemukan.")
         if row["status"] != "Dikonfirmasi":
             raise HTTPException(409, "Pesanan harus dikonfirmasi sebelum serah terima.")
+        if row["payment_status"] != "Lunas":
+            raise HTTPException(409, "Pembayaran harus lunas sebelum sewa dimulai.")
         updated = conn.execute(
             """UPDATE motors SET status = 'Disewa', updated_at = datetime('now')
                WHERE id = ? AND status != 'Perawatan' AND NOT EXISTS (

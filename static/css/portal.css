@@ -44,12 +44,12 @@
 }
 #ride-panel header { padding:12px 16px; border-bottom:1px solid #e7edf2; color:#0f766e; font-size:17px; }
 #ride-title { flex:1; text-overflow:ellipsis; white-space:nowrap; overflow:hidden; }
-#ride-panel button, .doc-page [data-kind] {
+#ride-panel button, .doc-page :is([data-kind], [data-reset]) {
     border:none; border-radius:8px; padding:8px 11px; background:#eff6f6; color:#12665f; cursor:pointer;
     font:600 13px "Segoe UI",sans-serif;
 }
 #ride-panel header button { background:transparent; font-size:21px; padding:2px 9px; }
-#ride-panel button:hover, .doc-page [data-kind]:hover { background:#e1efee; }
+#ride-panel button:hover, .doc-page :is([data-kind], [data-reset]):hover { background:#e1efee; }
 #ride-panel input, :is(.doc-page,.desk-page) .doc-form :is(input,select,textarea) {
     font:inherit; border:1px solid #cfdce2; border-radius:9px; background:white; color:#1c3041;
     min-width:0; padding:10px 12px; width:100%;
@@ -75,6 +75,8 @@
 }
 #ride-log .mine { margin-left:auto; background:#d6f5ed; border-color:#c7eee4; border-radius:14px 14px 3px; }
 #ride-log time { margin-top:4px; text-align:right; }
+.chat-verified { display:inline-block; width:16px; height:16px; vertical-align:middle; margin-left:5px; }
+time .chat-verified { width:14px; height:14px; margin:0 4px 0 0; }
 #ride-send { padding:12px; }
 #ride-send button { background:#0f766e; color:white; padding:12px 14px; }
 #ride-send button:hover { background:#115e59; }
@@ -85,6 +87,7 @@
 .doc-page h1 { font-size:clamp(23px,4vw,30px); }
 .doc-page h2 { font-size:18px; }
 .doc-page p { color:#536779; font-size:14px; margin:10px 0; overflow-wrap:anywhere; }
+.doc-status[data-status]:not([data-status="Valid"]) { background:#fef2f2; color:#991b1b; }
 .doc-status { background:#e1f4f1; color:#11615b; padding:6px 12px; border-radius:30px; font-size:14px; }
 .doc-card { padding:clamp(16px,4vw,28px); background:white; border:1px solid #dce6eb; border-radius:16px; margin:18px 0; }
 .doc-grid { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:18px; margin:18px 0; }

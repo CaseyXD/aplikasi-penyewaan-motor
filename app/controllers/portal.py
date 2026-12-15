@@ -58,9 +58,11 @@ def inbox(customer: int | None = None, chat: bool = False, before: int | None = 
                        SUM(is_read=0 AND from_admin<>?) AS unread
                 FROM chat_messages WHERE ? OR customer=? GROUP BY customer
             )
-            SELECT l.customer, l.unread, m.body, m.created, u.full_name, p.version AS avatar
+            SELECT l.customer, l.unread, m.body, m.created, u.full_name, p.version AS avatar,
+                   COALESCE(d.status='Valid', 0) AS verified
             FROM latest l JOIN chat_messages m ON m.id=l.last_id
             JOIN users u ON u.id=l.customer
+            LEFT JOIN rental_documents d ON d.customer=l.customer
             LEFT JOIN profile_photos p ON p.user_id=u.id ORDER BY m.id DESC
         """, (admin, admin, user.id))]
         desk = conn.execute("""
@@ -141,10 +143,36 @@ def read_notices(user=Depends(member)):
 @router.get("/dokumen", include_in_schema=False)
 def documents(request: Request, user=Depends(require_buyer_page)):
     with get_read_connection() as conn:
-        doc = conn.execute("""SELECT kind, licence, address, status, note, submitted
+        doc = conn.execute("""SELECT id, kind, licence, address, status, note, submitted
                               FROM rental_documents WHERE customer=?""", (user.id,)).fetchone()
     return pages.TemplateResponse(request=request, name="dokumen.html",
                                   context={"buyer_username": user.full_name, "doc": doc})
+
+
+@router.post("/api/v1/documents/{doc_id}/debug-reset")
+def reset_verification(doc_id: int, request: Request, user=Depends(require_buyer_api)):
+    with get_write_connection() as conn:
+        deleted = conn.execute(
+            "DELETE FROM rental_documents WHERE id=? AND customer=?", (doc_id, user.id)
+        )
+        if not deleted.rowcount:
+            raise HTTPException(409, "Pengajuan sudah berubah. Muat ulang halaman.")
+        conn.execute("""INSERT INTO audit_logs(user_id,action,target_table,target_id,ip_address,details)
+                        VALUES (?,'DEBUG_RESET_DOCUMENT','rental_documents',?,?,'Belum diajukan')""",
+                     (user.id, str(doc_id), request.client.host if request.client else "unknown"))
+    return {"status": "Belum diajukan"}
+
+
+@router.get("/api/v1/admin/documents/pending", dependencies=[Depends(require_admin_api)])
+def pending_documents():
+    with get_read_connection() as conn:
+        return [dict(row) for row in conn.execute("""
+            SELECT d.id, u.full_name, d.kind, d.licence,
+                   strftime('%d/%m/%Y %H:%M', d.submitted, '+8 hours') AS submitted_wita
+            FROM rental_documents d JOIN users u ON u.id=d.customer
+            WHERE d.status='Menunggu Validasi'
+            ORDER BY d.submitted, d.id
+        """)]
 
 
 @router.get("/admin/dokumen", include_in_schema=False)

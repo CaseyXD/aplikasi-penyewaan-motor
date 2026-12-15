@@ -51,6 +51,12 @@
         button.onclick = open;
         return button;
     }
+    function verifiedIcon() {
+        const icon = node("img", undefined, "chat-verified");
+        icon.src = "/static/verified.svg";
+        icon.alt = "Terverifikasi";
+        return icon;
+    }
     function peerInfo() {
         const peer = admin ? data.threads.find(t => t.customer === customer) : data.desk;
         el("peer").hidden = view !== "room" || !peer;
@@ -65,6 +71,7 @@
         }
         el("title").translate = false;
         el("title").textContent = peer.full_name;
+        if (peer.verified) el("title").append(verifiedIcon());
         if (!admin && (peer.bio || peer.hours)) {
             about.replaceChildren(node("span", peer.bio || ""), node("b", peer.hours || ""));
             about.hidden = false;
@@ -73,7 +80,10 @@
     function renderList() {
         const query = el("search").value.toLowerCase().trim();
         const rows = data.threads.filter(t => t.full_name.toLowerCase().includes(query)).map(t => {
-            const item = row(t.full_name + " · #" + t.customer, t.body, t.created, t.unread, () => show("room", t.customer));
+            const item = row(t.full_name, t.body, t.created, t.unread, () => show("room", t.customer));
+            const name = item.querySelector("b");
+            if (t.verified) name.append(verifiedIcon());
+            name.append(" · #" + t.customer);
             item.translate = false;
             item.prepend(window.chatPortrait(t.customer, t.avatar, t.full_name));
             return item;
@@ -113,7 +123,10 @@
         }
         for (const m of messages) {
             const bubble = node("div", m.body, Boolean(m.from_admin) === admin ? "mine" : "theirs");
-            bubble.append(node("time", stamp(m.created)));
+            const verified = !m.from_admin && data.threads.find(t => t.customer === m.sender)?.verified;
+            const time = node("time", stamp(m.created));
+            if (verified) time.prepend(verifiedIcon());
+            bubble.append(time);
             const line = node("section", undefined, "chat-line");
             line.translate = false;
             if (Boolean(m.from_admin) === admin) line.classList.add("outgoing");
@@ -133,11 +146,19 @@
                 location.reload();
                 return;
             }
+            const verificationChanged = data.document !== next.document ||
+                data.threads.find(t => t.customer === customer)?.verified !==
+                next.threads.find(t => t.customer === customer)?.verified;
             data = next;
             const doc = document.getElementById("account-document");
             if (doc && doc.dataset.status !== data.document) {
                 doc.dataset.status = data.document;
-                doc.textContent = data.document;
+                doc.textContent = data.document === "Valid"
+                    ? "✓ Dokumen valid · Terverifikasi"
+                    : "Dokumen Anda belum valid · " + data.document;
+                doc.closest(".doc-valid-card")?.setAttribute("data-status", data.document);
+                const warning = document.getElementById("booking-document-warning");
+                if (warning) warning.hidden = data.document === "Valid";
             }
             panel.dataset.document = data.document;
             document.querySelectorAll(".order-document").forEach(line => {
@@ -159,7 +180,7 @@
                     const fresh = next.messages.filter(m => m.id > last);
                     peerInfo();
                     const people = new Map(next.messages.map(m => [m.sender, m]));
-                    let changed = false;
+                    let changed = verificationChanged;
                     for (const old of messages) {
                         const person = people.get(old.sender);
                         if (person && (old.avatar !== person.avatar || old.full_name !== person.full_name)) {

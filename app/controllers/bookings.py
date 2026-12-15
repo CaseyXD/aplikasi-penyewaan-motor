@@ -76,10 +76,11 @@ _BOOKING_SELECT = """
         b.payment_status,
         b.payment_reference,
         b.paid_at,
-        b.document_status,
+        COALESCE(d.status, 'Belum diajukan') AS document_status,
         b.created_at
     FROM bookings b
     INNER JOIN users u ON b.user_id = u.id
+    LEFT JOIN rental_documents d ON d.customer = b.user_id
     INNER JOIN motors m ON b.motor_id = m.id
     INNER JOIN motor_categories mc ON m.category_id = mc.id
     INNER JOIN pickup_locations pl ON b.pickup_location_id = pl.id
@@ -128,7 +129,9 @@ def _generate_booking_code(conn) -> str:
             """SELECT 1 FROM bookings WHERE booking_code = ?
                UNION ALL
                SELECT 1 FROM audit_logs WHERE action = 'CANCEL_AND_DELETE_BOOKING'
-                 AND json_extract(details, '$.booking_code') = ?
+                 AND CASE WHEN json_valid(details)
+                          THEN json_extract(details, '$.booking_code') = ?2
+                          ELSE instr(details, ?2) > 0 END
                LIMIT 1""",
             (candidate, candidate),
         ).fetchone()
@@ -361,6 +364,15 @@ async def create_booking(
 
     with get_write_connection() as conn:
         conn.execute("BEGIN IMMEDIATE")
+        doc = conn.execute(
+            "SELECT status FROM rental_documents WHERE customer = ?", (current_user.id,)
+        ).fetchone()
+        if not doc or doc["status"] != "Valid":
+            message = {
+                "Menunggu Validasi": "Dokumen sedang diperiksa. Tunggu persetujuan admin sebelum menyewa.",
+                "Ditolak": "Dokumen ditolak. Periksa catatan admin dan ajukan ulang sebelum menyewa.",
+            }.get(doc["status"] if doc else None, "Ajukan dokumen dan tunggu persetujuan admin sebelum menyewa.")
+            raise HTTPException(403, message)
         motor = conn.execute(
             "SELECT id, brand, model, daily_rate, status FROM motors WHERE id = ?",
             (payload.motor_id,),
@@ -434,7 +446,7 @@ async def create_booking(
                 total_cost, status, notes,
                 payment_method, payment_channel, payment_status, payment_reference, document_status
             )
-            VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, 'Menunggu', ?, ?, ?, 'Menunggu Pembayaran', ?, 'Valid')
+            VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, 'Menunggu', ?, ?, ?, 'Menunggu Pembayaran', ?, ?)
             """,
             (
                 booking_code,
@@ -450,6 +462,7 @@ async def create_booking(
                 payload.payment_method,
                 payload.payment_channel,
                 payment_ref,
+                doc["status"],
             ),
         )
         booking_id = int(cur_booking.lastrowid)
@@ -808,7 +821,6 @@ async def debug_mark_booking_paid(
             UPDATE bookings
             SET payment_status = 'Lunas',
                 paid_at = COALESCE(paid_at, datetime('now')),
-                document_status = 'Valid',
                 updated_at = datetime('now')
             WHERE id = ?
             """,

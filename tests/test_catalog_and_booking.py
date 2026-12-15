@@ -4,6 +4,7 @@ from __future__ import annotations
 
 from datetime import date
 
+import pytest
 from fastapi.testclient import TestClient
 
 from app.database import get_write_connection
@@ -107,7 +108,43 @@ def test_catalog_search_filters_and_date_availability():
         assert client.get("/api/v1/motors/999999").status_code == 404
 
 
-def test_booking_create_notify_and_cancel_unconfirmed():
+@pytest.fixture
+def verified_buyer():
+    with TestClient(app) as client:
+        _login_buyer(client)
+        uid = client.get("/api/v1/portal").json()["account"]
+        with get_write_connection() as conn:
+            doc_id = conn.execute("""INSERT INTO rental_documents
+                (customer,kind,licence,address,identity_photo,licence_photo,status)
+                VALUES (?, 'local', 'SIM C', 'Denpasar', X'01', X'02', 'Valid')""", (uid,)).lastrowid
+        try:
+            yield doc_id
+        finally:
+            with get_write_connection() as conn:
+                conn.execute("DELETE FROM rental_documents WHERE id=?", (doc_id,))
+
+
+def test_booking_requires_approved_documents(verified_buyer):
+    with TestClient(app) as client:
+        _login_buyer(client)
+        payload = dict(customer_name="Krishna_KC", customer_email="krishna_kc@baliride.id",
+                       customer_phone="081234567891", motor_id=7, pickup_location_id=1,
+                       start_date=f"{date.today().year + 1}-01-15", end_date=f"{date.today().year + 1}-01-17")
+        for status, warning in [("Menunggu Validasi", "diperiksa"), ("Ditolak", "ditolak"), (None, "Ajukan")]:
+            with get_write_connection() as conn:
+                if status:
+                    conn.execute("UPDATE rental_documents SET status=? WHERE id=?", (status, verified_buyer))
+                else:
+                    conn.execute("DELETE FROM rental_documents WHERE id=?", (verified_buyer,))
+                count = conn.execute("SELECT COUNT(*) FROM bookings").fetchone()[0]
+            response = client.post("/api/v1/bookings", json=payload)
+            assert response.status_code == 403, response.text
+            assert warning in response.json()["error"]["message"]
+            with get_write_connection() as conn:
+                assert conn.execute("SELECT COUNT(*) FROM bookings").fetchone()[0] == count
+
+
+def test_booking_create_notify_and_cancel_unconfirmed(verified_buyer):
     created_code = None
 
     with TestClient(app) as client:
@@ -204,6 +241,8 @@ def test_booking_create_notify_and_cancel_unconfirmed():
 
             from app.controllers.bookings import _generate_booking_code
             with get_write_connection() as conn:
+                conn.execute("""INSERT INTO audit_logs(action, target_table, target_id, ip_address, details)
+                                VALUES ('CANCEL_AND_DELETE_BOOKING', 'bookings', '1', 'test', 'Pembatalan lama')""")
                 assert _generate_booking_code(conn) != created_code
             history = client.get("/api/v1/bookings").json()["items"]
             assert any(b["booking_code"] == created_code for b in history)
@@ -225,7 +264,7 @@ def test_booking_create_notify_and_cancel_unconfirmed():
                     conn.execute("DELETE FROM audit_logs WHERE details LIKE ?", (f"%{created_code}%",))
 
 
-def test_admin_confirm_disewa_locks_auto_cancel_and_reschedule_approval():
+def test_admin_confirm_disewa_locks_auto_cancel_and_reschedule_approval(verified_buyer):
     created_code = None
 
     with TestClient(app) as client:
@@ -303,8 +342,14 @@ def test_admin_confirm_disewa_locks_auto_cancel_and_reschedule_approval():
             assert approve_res.json()["booking_status"] == "Dikonfirmasi"
             assert approve_res.json()["motor_status"] == "Disewa"
 
-            # Complete rental -> motor returns to Tersedia
             start_url = f"/api/v1/admin/bookings/{created_code}/start"
+            assert dash["recent_bookings"][0]["payment_status"] == "Menunggu Pembayaran"
+            assert client.post(start_url).status_code == 409
+            _login_buyer(client)
+            assert client.post(f"/api/v1/bookings/{created_code}/debug-pay").status_code == 200
+            _login_admin(client)
+            paid = client.get("/api/v1/admin/dashboard", params={"search": created_code}).json()
+            assert paid["recent_bookings"][0]["payment_status"] == "Lunas"
             assert client.post(start_url).json()["booking_status"] == "Berjalan"
             assert client.post(start_url).status_code == 409
             complete_res = client.post(f"/api/v1/admin/bookings/{created_code}/complete")
@@ -320,7 +365,7 @@ def test_admin_confirm_disewa_locks_auto_cancel_and_reschedule_approval():
                 conn.execute("UPDATE motors SET status = 'Tersedia' WHERE id IN (4, 7)")
 
 
-def test_three_step_checkout_payment_and_final_summary():
+def test_three_step_checkout_payment_and_final_summary(verified_buyer):
     created_code = None
 
     with TestClient(app) as client:
@@ -363,7 +408,7 @@ def test_three_step_checkout_payment_and_final_summary():
             step2 = client.get(f"/sewa/pembayaran/{created_code}")
             assert step2.status_code == 200
             assert "debug-pay-btn" in step2.text
-            assert "Dokumen Tervalidasi (Sementara)" in step2.text
+            assert "Validasi dokumen sewa" in step2.text
 
             # Trigger debug payment -> payment_status becomes Lunas
             pay_res = client.post(f"/api/v1/bookings/{created_code}/debug-pay")

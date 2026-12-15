@@ -87,9 +87,24 @@
                         <button type="button" id="mark-all-read-btn" class="btn-secondary-sm">Tandai Semua Dibaca</button>
                     </div>
                 </div>
+                <div id="verification-warning" role="status" aria-live="polite"></div>
                 <div id="admin-notifications-list" class="notif-list">
                     <div class="empty-cell">Memuat notifikasi...</div>
                 </div>
+            </section>
+
+            <section class="panel verification-panel" id="verification-queue" aria-labelledby="verification-heading">
+                <div class="panel-header">
+                    <div>
+                        <h2 id="verification-heading">Permintaan Verifikasi Pembeli</h2>
+                        <p class="panel-sub">Pengajuan terlama ditampilkan lebih dulu. Pembeli menunggu persetujuan untuk menyewa.</p>
+                    </div>
+                    <span class="panel-tag notif-badge" id="verification-count" hidden></span>
+                </div>
+                <div class="notif-list" id="verification-list">
+                    <div class="empty-cell">Memuat permintaan verifikasi...</div>
+                </div>
+                <p class="notif-msg" id="verification-error" role="alert" hidden>Gagal memperbarui antrean. <a href="/admin/dokumen">Buka halaman dokumen</a></p>
             </section>
 
             <section class="kpi-grid" aria-label="Indikator Utama">

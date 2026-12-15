@@ -80,6 +80,7 @@ class BookingChangeRequestInfo(BaseModel):
 
 
 class RecentBookingItem(BaseModel):
+    payment_status: Optional[PaymentStatusType] = None
     document_id: Optional[int] = None
     account_document_status: Optional[str] = None
     id: int

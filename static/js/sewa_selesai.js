@@ -64,8 +64,8 @@
             },
             {
                 title: "2. Validasi Dokumen",
-                sub: "KTP & SIM C berstatus " + (b.document_status || "Valid"),
-                state: "is-done",
+                sub: "Dokumen: " + b.document_status,
+                state: b.document_status === "Valid" ? "is-done" : "is-current",
             },
             {
                 title: isConfirmed ? "3. Unit Dikonfirmasi" : "3. Konfirmasi Admin",
@@ -96,7 +96,8 @@
     function renderSummary(b) {
         el.badgeCode.textContent = "Kode: " + b.booking_code;
         el.badgePay.textContent = "Pembayaran: " + b.payment_status;
-        el.badgeDoc.textContent = "Dokumen: " + (b.document_status || "Valid");
+        el.badgeDoc.dataset.status = b.document_status;
+        el.badgeDoc.textContent = b.document_status === "Valid" ? "✓ Terverifikasi" : "Dokumen: " + b.document_status;
         el.badgeOrder.textContent = "Status Pesanan: " + b.status;
 
         if (b.payment_status !== "Lunas") {
@@ -139,7 +140,7 @@
             ["Email / Telepon", b.customer_email + " • " + b.customer_phone],
             ["Hub Pengambilan", b.pickup_location + " (" + b.pickup_area + ")"],
             ["Alamat Hub", b.pickup_address || "-"],
-            ["Status Validasi KTP/SIM", (b.document_status || "Valid") + " (Terverifikasi Sementara)"],
+            ["Status Validasi KTP/SIM", b.document_status],
         ]);
 
         if (b.payment_status === "Lunas") window.showPickup(b);

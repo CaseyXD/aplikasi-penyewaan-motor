@@ -1,4 +1,5 @@
 """Exercise both roles using the isolated SQLite database set by conftest."""
+from datetime import date
 from io import BytesIO
 
 import pytest
@@ -75,13 +76,21 @@ def test_private_documents_and_manual_review():
             doc = conn.execute("SELECT id,address FROM rental_documents").fetchone()
             assert not doc["address"]
         item = "/api/v1/admin/documents/" + str(doc["id"])
+        pending = "/api/v1/admin/documents/pending"
+        assert client.get(pending).status_code == 403
         assert client.get(item + "/passport").status_code == 403
         login(client, "admin")
+        queue = client.get(pending).json()
+        assert [r["id"] for r in queue] == [doc["id"]]
+        assert queue[0]["kind"] == "foreign" and queue[0]["submitted_wita"]
+        assert client.post("/api/v1/admin/notifications/read-all").status_code == 200
+        assert client.get(pending).json() == queue
         assert client.get("/admin/dokumen").status_code == 200
         assert client.get(item + "/passport").content.startswith(b"\xff\xd8")
         assert client.post(f"/api/v1/admin/documents/{old}", json={"status": "Valid"}).status_code == 409
         assert client.post(item, json={"status": "Ditolak"}).status_code == 422
         assert client.post(item, json={"status": "Ditolak", "note": "Foto buram"}).status_code == 200
+        assert client.get(pending).json() == []
         login(client, "buyer")
         assert "Foto buram" in client.get("/dokumen").text
         assert client.get("/api/v1/portal").json()["document"] == "Ditolak"
@@ -92,10 +101,50 @@ def test_private_documents_and_manual_review():
         login(client, "admin")
         reviewed = client.post(f"/api/v1/admin/documents/{new_id}", json={"status": "Valid"})
         assert reviewed.status_code == 200
+        assert client.get(pending).json() == []
         login(client, "buyer")
         inbox = client.get("/api/v1/portal").json()
         assert inbox["document"] == "Valid"
+        assert client.post("/api/v1/portal/chat", json={"body": "Cek verifikasi"}).status_code == 201
+        assert client.get("/api/v1/portal").json()["threads"][0]["verified"]
+        assert 'id="account-document"' in client.get("/profil").text
+        year = date.today().year + 2
+        result = client.post("/api/v1/bookings", json={
+            "customer_name": "Krishna_KC", "customer_email": "krishna_kc@baliride.id",
+            "customer_phone": "081234567891", "motor_id": 2, "pickup_location_id": 1,
+            "start_date": f"{year}-06-10", "end_date": f"{year}-06-12",
+            "payment_method": "E-Wallet", "payment_channel": "GoPay",
+        })
+        assert result.status_code == 201, result.text
+        assert result.json()["booking"]["document_status"] == "Valid"
+        login(client, "admin")
+        assert client.get("/api/v1/portal").json()["threads"][0]["verified"]
         assert any(n["message"] == "Dokumen Anda Valid." for n in inbox["notices"])
+        reset = f"{url}/{new_id}/debug-reset"
+        login(client, "other")
+        assert client.post(reset).status_code == 409
+        login(client, "buyer")
+        assert reset in client.get("/dokumen").text
+        assert client.post(reset).json() == {"status": "Belum diajukan"}
+        assert client.post(reset).status_code == 409
+        assert reset not in client.get("/dokumen").text
+        after = client.get("/api/v1/portal").json()
+        assert after["document"] == "Belum diajukan"
+        assert not after["threads"][0]["verified"]
+        with get_read_connection() as conn:
+            assert not conn.execute("SELECT 1 FROM rental_documents WHERE customer=?", (after["account"],)).fetchone()
+        login(client, "admin")
+        assert not client.get("/api/v1/portal").json()["threads"][0]["verified"]
+        assert client.get(f"/api/v1/admin/documents/{new_id}/identity_photo").status_code == 404
+        login(client, "buyer")
+        assert client.post(url, data=fields, files=files).status_code == 200
+        assert client.post(reset).status_code == 409
+        assert client.get("/api/v1/portal").json()["document"] == "Menunggu Validasi"
+        with get_read_connection() as conn:
+            latest = conn.execute("SELECT id FROM rental_documents WHERE customer=?", (after["account"],)).fetchone()[0]
+        assert client.post(f"{url}/{latest}/debug-reset").status_code == 200
+        login(client, "admin")
+        assert client.get(pending).json() == []
 
 
 def test_status_and_return_reminders():
