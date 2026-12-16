@@ -13,7 +13,7 @@ def load_cancelled_booking_history(
     status_filter: Optional[str] = None,
     search: Optional[str] = None,
     user_id: Optional[int] = None,
-    limit: int = 50,
+    limit: Optional[int] = 50,
 ) -> list[dict[str, Any]]:
     """Return cancelled booking snapshots stored in audit_logs after deletion from bookings."""
     if status_filter is not None and status_filter != "Dibatalkan":
@@ -50,7 +50,7 @@ def load_cancelled_booking_history(
                 continue
 
         items.append(item)
-        if len(items) >= limit:
+        if limit is not None and len(items) >= limit:
             break
 
     return items

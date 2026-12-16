@@ -1,0 +1,20 @@
+.brand-mark {
+    display: inline-block;
+    flex: none;
+    width: 48px;
+    height: 48px;
+    border-radius: 10px;
+    background: #0f172a url("/static/baliride-logo.png") center / contain no-repeat;
+    vertical-align: middle;
+}
+
+.auth-shell .brand-mark {
+    width: 76px;
+    height: 76px;
+    border-radius: 16px;
+}
+
+.order-card-hub .brand-mark, .product-title-row .brand-mark {
+    width: 40px;
+    height: 40px;
+}

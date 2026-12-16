@@ -116,8 +116,9 @@
         const hubInfo = document.createElement("div");
         hubInfo.className = "order-card-hub";
         const badge = document.createElement("span");
-        badge.className = "order-brand-tag";
-        badge.textContent = "BaliRide";
+        badge.className = "brand-mark";
+        badge.setAttribute("role", "img");
+        badge.setAttribute("aria-label", "BaliRide");
         const hubText = document.createElement("strong");
         hubText.textContent = b.pickup_location;
         const codeSpan = document.createElement("span");

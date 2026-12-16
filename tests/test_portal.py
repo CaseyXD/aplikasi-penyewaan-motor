@@ -26,6 +26,36 @@ def login(client, role):
     assert response.status_code == 200, response.text
 
 
+def test_admin_activity_and_document_notifications():
+    url = "/api/v1/portal"
+    with TestClient(app) as client:
+        login(client, "admin")
+        inbox = client.get(url).json()
+        with get_write_connection() as conn:
+            conn.execute("""INSERT INTO portal_notices(id,user_id,message,target)
+                            VALUES (90001,?,'Test document','/admin/dokumen')""", (inbox["account"],))
+            conn.execute("""INSERT INTO admin_notifications(id,event_type,booking_code,title,message)
+                            VALUES (90001,'UBAH_JADWAL','TEST-INBOX','Test change','Test booking')""")
+        try:
+            params = dict(alerts=True, state="unread", period="24h")
+            result = client.get(url, params=dict(params, category="UBAH_JADWAL")).json()
+            assert result["unread"] == inbox["unread"] + 2
+            assert result["notices"][0]["booking_code"] == "TEST-INBOX"
+            assert client.post(url + "/read/activity/90001").status_code == 200
+            docs = client.get(url, params=dict(params, category="DOCUMENT")).json()
+            assert docs["unread"] == inbox["unread"] + 1
+            assert docs["notices"][0]["message"] == "Test document"
+            assert client.post(url + "/read/notice/90001").status_code == 200
+            assert client.get(url).json()["unread"] == inbox["unread"]
+            login(client, "buyer")
+            assert client.post(url + "/read/activity/90001").status_code == 403
+            assert "TEST-INBOX" not in client.get(url, params={"alerts": True}).text
+        finally:
+            with get_write_connection() as conn:
+                conn.execute("DELETE FROM portal_notices WHERE id=90001")
+                conn.execute("DELETE FROM admin_notifications WHERE id=90001")
+
+
 def test_private_chat_and_read_receipts():
     url = "/api/v1/portal"
     with TestClient(app) as client:
@@ -62,6 +92,8 @@ def test_private_documents_and_manual_review():
         login(client, "buyer")
         assert client.get("/dokumen").status_code == 200
         assert client.get("/admin/dokumen").status_code == 403
+        panel = "/api/v1/admin/documents/review-panel"
+        assert client.get(panel).status_code == 403
         fields = {"kind": "local", "licence": "SIM C"}
         assert client.post(url, data=fields, files=files).status_code == 422
         fields["address"] = "Jalan Contoh 10, Denpasar, Bali"
@@ -85,7 +117,11 @@ def test_private_documents_and_manual_review():
         assert queue[0]["kind"] == "foreign" and queue[0]["submitted_wita"]
         assert client.post("/api/v1/admin/notifications/read-all").status_code == 200
         assert client.get(pending).json() == queue
-        assert client.get("/admin/dokumen").status_code == 200
+        assert client.get("/admin/dokumen").url.path == "/admin/dashboard"
+        assert client.get("/api/v1/portal").json()["pending_documents"] == 1
+        review_html = client.get(panel).text
+        assert item + "/passport" in review_html and item + "/boarding" in review_html
+        assert "<html" not in review_html
         assert client.get(item + "/passport").content.startswith(b"\xff\xd8")
         assert client.post(f"/api/v1/admin/documents/{old}", json={"status": "Valid"}).status_code == 409
         assert client.post(item, json={"status": "Ditolak"}).status_code == 422
@@ -101,6 +137,7 @@ def test_private_documents_and_manual_review():
         login(client, "admin")
         reviewed = client.post(f"/api/v1/admin/documents/{new_id}", json={"status": "Valid"})
         assert reviewed.status_code == 200
+        assert client.get("/api/v1/portal").json()["pending_documents"] == 0
         assert client.get(pending).json() == []
         login(client, "buyer")
         inbox = client.get("/api/v1/portal").json()

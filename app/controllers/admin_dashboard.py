@@ -3,7 +3,7 @@
 from __future__ import annotations
 
 from pathlib import Path
-from typing import Optional
+from typing import Literal, Optional
 
 from fastapi import APIRouter, Depends, HTTPException, Query, Request
 from fastapi.responses import HTMLResponse, RedirectResponse
@@ -54,6 +54,7 @@ async def root_redirect(request: Request) -> RedirectResponse:
     return RedirectResponse(url=home_route_for_role(user.role), status_code=303)
 
 
+@router.get("/admin/pesanan", response_class=HTMLResponse, include_in_schema=False)
 @router.get("/admin/dashboard", response_class=HTMLResponse, include_in_schema=False)
 async def admin_dashboard_page(
     request: Request,
@@ -66,6 +67,7 @@ async def admin_dashboard_page(
         context={
             "app_name": APP_NAME,
             "app_version": APP_VERSION,
+            "orders_page": request.url.path == "/admin/pesanan",
             "admin_name": current_user.full_name,
             "admin_email": current_user.email,
         },
@@ -80,6 +82,59 @@ async def health_check() -> dict[str, str]:
     return {"status": "healthy", "database": "connected", "version": APP_VERSION}
 
 
+_ADMIN_BOOKINGS = """
+    SELECT
+        b.id,
+        b.booking_code,
+        u.full_name AS customer_name,
+        u.phone AS customer_phone,
+        d.id AS document_id,
+        COALESCE(d.status, 'Belum diajukan') AS account_document_status,
+        b.payment_status, b.payment_method, b.payment_channel, b.notes,
+        b.paid_at, b.daily_rate_snapshot, pl.address AS pickup_address,
+        b.user_id, p.version AS avatar,
+        (SELECT mi.image_url FROM motor_images mi WHERE mi.motor_id=m.id
+         ORDER BY mi.sort_order, mi.id LIMIT 1) AS motor_cover_image,
+        (m.brand || ' ' || m.model) AS motor_name,
+        m.plate_number,
+        m.status AS motor_status,
+        pl.name AS pickup_location,
+        b.start_date,
+        b.end_date,
+        b.duration_days,
+        b.total_cost,
+        b.status,
+        b.created_at
+    FROM bookings b
+    INNER JOIN users u ON b.user_id = u.id
+    LEFT JOIN profile_photos p ON p.user_id=u.id
+    LEFT JOIN rental_documents d ON d.customer = b.user_id
+    INNER JOIN motors m ON b.motor_id = m.id
+    INNER JOIN pickup_locations pl ON b.pickup_location_id = pl.id
+    WHERE 1 = 1
+"""
+
+
+@router.get("/api/v1/admin/action-queue", dependencies=[Depends(require_admin_api)])
+def action_queue() -> list[RecentBookingItem]:
+    """Open decisions and paid handovers due by today in Bali, across all reporting periods."""
+    with get_read_connection() as conn:
+        conn.execute("BEGIN")
+        rows = conn.execute(_ADMIN_BOOKINGS + """
+            AND (b.status = 'Menunggu' OR
+                 (b.status = 'Dikonfirmasi' AND b.payment_status = 'Lunas'
+                  AND b.start_date <= date('now', '+8 hours')))
+            ORDER BY b.start_date, b.created_at, b.id
+        """).fetchall()
+        changes = load_pending_change_requests_map(conn, [row["id"] for row in rows])
+        return [RecentBookingItem(**dict(row), pending_change_request=changes.get(row["id"]))
+                for row in rows]
+
+
+DashboardPeriod = Literal["all", "24h", "7d", "30d", "365d"]
+PERIOD_OFFSETS = {"24h": "-24 hours", "7d": "-7 days", "30d": "-30 days", "365d": "-365 days"}
+
+
 @router.get(
     "/api/v1/admin/orders",
     summary="F-09 Pesanan dan ringkasan dashboard",
@@ -92,6 +147,12 @@ async def health_check() -> dict[str, str]:
     dependencies=[Depends(require_admin_api)],
 )
 async def get_admin_dashboard_data(
+    request: Request,
+    period: DashboardPeriod = "all",
+    notification_period: DashboardPeriod = "all",
+    notification_state: Literal["all", "read", "unread"] = "all",
+    notification_type: Literal["all", "PESANAN_BARU", "PEMBATALAN", "UBAH_JADWAL"] = "all",
+    notification_page: int | None = Query(None, ge=1),
     status: Optional[BookingStatus] = Query(
         default=None,
         description="Filter pesanan berdasarkan status (Menunggu, Dikonfirmasi, Berjalan, Selesai, Dibatalkan)",
@@ -104,13 +165,20 @@ async def get_admin_dashboard_data(
 ) -> AdminDashboardResponse:
     """Return KPIs, order summaries, fleet status, notifications, and security posture."""
     with get_read_connection() as conn:
-        status_rows = conn.execute(
-            "SELECT status, COUNT(*) AS cnt FROM bookings GROUP BY status"
-        ).fetchall()
+        modifier = PERIOD_OFFSETS.get(period)
+        window = conn.execute("SELECT datetime('now', ?), datetime('now')", (modifier,)).fetchone()
+        bounds = (window[0], window[1]) if modifier else ("0001-01-01", "9999-12-31 23:59:59")
+        status_rows = conn.execute("""
+            SELECT status, COUNT(*) AS cnt, SUM(total_cost) AS revenue
+            FROM bookings WHERE created_at BETWEEN ? AND ? GROUP BY status
+        """, bounds).fetchall()
         order_counts = {row["status"]: row["cnt"] for row in status_rows}
-        cancelled_count = conn.execute(
-            "SELECT COUNT(*) FROM audit_logs WHERE action = 'CANCEL_AND_DELETE_BOOKING'"
-        ).fetchone()[0]
+        # Deleted bookings retain their original creation time in the cancellation snapshot.
+        cancelled_count = conn.execute("""
+            SELECT COUNT(*) FROM audit_logs WHERE action = 'CANCEL_AND_DELETE_BOOKING'
+            AND COALESCE(CASE WHEN json_valid(details) THEN json_extract(details, '$.created_at') END,
+                         created_at) BETWEEN ? AND ?
+        """, bounds).fetchone()[0]
         orders_by_status = OrderStatusSummary(
             Menunggu=order_counts.get("Menunggu", 0),
             Dikonfirmasi=order_counts.get("Dikonfirmasi", 0),
@@ -119,19 +187,10 @@ async def get_admin_dashboard_data(
             Dibatalkan=order_counts.get("Dibatalkan", 0) + cancelled_count,
         )
 
-        rev_row = conn.execute(
-            """
-            SELECT
-                COUNT(*) AS total_orders,
-                COALESCE(SUM(CASE WHEN status != 'Dibatalkan' THEN total_cost ELSE 0 END), 0) AS total_revenue
-            FROM bookings
-            """
-        ).fetchone()
-
-        cust_row = conn.execute(
-            "SELECT COUNT(*) AS cnt FROM users WHERE role = ? AND is_active = 1",
-            ("customer",),
-        ).fetchone()
+        cust_row = conn.execute("""
+            SELECT COUNT(*) AS cnt FROM users WHERE role='customer' AND is_active=1
+            AND created_at BETWEEN ? AND ?
+        """, bounds).fetchone()
 
         fleet_rows = conn.execute(
             "SELECT status, COUNT(*) AS cnt FROM motors GROUP BY status"
@@ -145,32 +204,13 @@ async def get_admin_dashboard_data(
             total_units=total_units,
         )
 
-        query = """
-            SELECT
-                b.id,
-                b.booking_code,
-                u.full_name AS customer_name,
-                u.phone AS customer_phone,
-                d.id AS document_id,
-                COALESCE(d.status, 'Belum diajukan') AS account_document_status,
-                b.payment_status,
-                (m.brand || ' ' || m.model) AS motor_name,
-                m.plate_number,
-                m.status AS motor_status,
-                pl.name AS pickup_location,
-                b.start_date,
-                b.end_date,
-                b.duration_days,
-                b.total_cost,
-                b.status,
-                b.created_at
-            FROM bookings b
-            INNER JOIN users u ON b.user_id = u.id
-            LEFT JOIN rental_documents d ON d.customer = b.user_id
-            INNER JOIN motors m ON b.motor_id = m.id
-            INNER JOIN pickup_locations pl ON b.pickup_location_id = pl.id
-            WHERE 1 = 1
-        """
+        all_orders = request.url.path == "/api/v1/admin/orders"
+        query = _ADMIN_BOOKINGS
+        running = []
+        if not all_orders:
+            running = [RecentBookingItem(**dict(row)) for row in conn.execute(
+                query + " AND b.status='Berjalan' ORDER BY b.end_date, b.id"
+            )]
         params: list[str] = []
 
         if status is not None:
@@ -182,7 +222,9 @@ async def get_admin_dashboard_data(
             query += " AND (b.booking_code LIKE ? OR u.full_name LIKE ? OR m.model LIKE ? OR m.brand LIKE ?)"
             params.extend([like_term, like_term, like_term, like_term])
 
-        query += " ORDER BY b.created_at DESC, b.id DESC LIMIT 20"
+        query += " ORDER BY b.created_at DESC, b.id DESC"
+        if not all_orders:
+            query += " LIMIT 20"
         booking_rows = conn.execute(query, params).fetchall()
         change_map = load_pending_change_requests_map(conn, [int(r["id"]) for r in booking_rows])
 
@@ -190,7 +232,7 @@ async def get_admin_dashboard_data(
             conn,
             status_filter=status,
             search=search,
-            limit=20,
+            limit=None if all_orders else 20,
         )
         db_items = []
         for row in booking_rows:
@@ -209,6 +251,9 @@ async def get_admin_dashboard_data(
                 "motor_name": c["motor_name"],
                 "plate_number": c["plate_number"],
                 "motor_status": None,
+                **{key: c.get(key) for key in ("payment_method", "payment_channel", "payment_status",
+                                              "motor_cover_image", "notes", "paid_at",
+                                              "daily_rate_snapshot", "pickup_address")},
                 "pickup_location": c["pickup_location"],
                 "start_date": c["start_date"],
                 "end_date": c["end_date"],
@@ -222,7 +267,7 @@ async def get_admin_dashboard_data(
             if c["booking_code"] not in existing_codes
         ]
         merged_recent.sort(key=lambda x: str(x.get("created_at", "")), reverse=True)
-        recent_bookings = [RecentBookingItem(**item) for item in merged_recent[:20]]
+        recent_bookings = [RecentBookingItem(**item) for item in (merged_recent if all_orders else merged_recent[:20])]
 
         motor_rows = conn.execute(
             """
@@ -241,13 +286,26 @@ async def get_admin_dashboard_data(
         ).fetchall()
         fleet_overview = [FleetOverviewItem(**dict(row)) for row in motor_rows]
 
+        conditions = ["1=1"]
+        filters = []
+        if notification_period != "all":
+            conditions.append("created_at BETWEEN datetime('now', ?) AND datetime('now')")
+            filters.append(PERIOD_OFFSETS[notification_period])
+        if notification_state != "all":
+            conditions.append("is_read = ?")
+            filters.append(int(notification_state == "read"))
+        if notification_type != "all":
+            conditions.append("event_type = ?")
+            filters.append(notification_type)
+        source = " FROM admin_notifications WHERE " + " AND ".join(conditions)
+        notification_count = conn.execute("SELECT COUNT(*)" + source, filters).fetchone()[0]
+        page_size = 3 if notification_page else 25
+        pages = max(1, (notification_count + page_size - 1) // page_size)
+        page = min(notification_page or 1, pages)
         notif_rows = conn.execute(
-            """
-            SELECT id, event_type, booking_code, title, message, is_read, created_at
-            FROM admin_notifications
-            ORDER BY is_read ASC, id DESC
-            LIMIT 25
-            """
+            "SELECT id, event_type, booking_code, title, message, is_read, created_at" + source
+            + " ORDER BY is_read ASC, created_at DESC, id DESC LIMIT ? OFFSET ?",
+            [*filters, page_size, (page - 1) * page_size],
         ).fetchall()
         unread_count = conn.execute(
             "SELECT COUNT(*) AS cnt FROM admin_notifications WHERE is_read = 0"
@@ -270,10 +328,10 @@ async def get_admin_dashboard_data(
         audit_count = conn.execute("SELECT COUNT(*) AS cnt FROM audit_logs").fetchone()["cnt"]
 
         kpi = DashboardKPI(
-            total_orders=rev_row["total_orders"] + cancelled_count,
+            total_orders=sum(order_counts.values()) + cancelled_count,
             active_orders=orders_by_status.Berjalan + orders_by_status.Dikonfirmasi,
             pending_orders=orders_by_status.Menunggu,
-            total_revenue_idr=rev_row["total_revenue"],
+            total_revenue_idr=sum(r["revenue"] for r in status_rows if r["status"] != "Dibatalkan"),
             total_customers=cust_row["cnt"],
             orders_by_status=orders_by_status,
             fleet_by_status=fleet_by_status,
@@ -292,10 +350,14 @@ async def get_admin_dashboard_data(
 
         return AdminDashboardResponse(
             kpi=kpi,
+            running_bookings=running,
             recent_bookings=recent_bookings,
             fleet_overview=fleet_overview,
             security_posture=security_posture,
             notifications=notifications,
+            notification_page=page,
+            notification_pages=pages,
+            notification_count=notification_count,
             unread_notification_count=int(unread_count),
             gantt_phase_info={
                 "active_phase": "3.0 Pengembangan Fitur Aplikasi",

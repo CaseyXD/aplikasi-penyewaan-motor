@@ -264,7 +264,9 @@ def test_booking_create_notify_and_cancel_unconfirmed(verified_buyer):
                     conn.execute("DELETE FROM audit_logs WHERE details LIKE ?", (f"%{created_code}%",))
 
 
-def test_admin_confirm_disewa_locks_auto_cancel_and_reschedule_approval(verified_buyer):
+def test_admin_confirm_disewa_locks_auto_cancel_and_reschedule_approval(verified_buyer, monkeypatch):
+    # Isolate this multi-role scenario from other tests' rate-limit windows.
+    monkeypatch.setattr(app, "middleware_stack", None)
     created_code = None
 
     with TestClient(app) as client:
@@ -289,11 +291,18 @@ def test_admin_confirm_disewa_locks_auto_cancel_and_reschedule_approval(verified
 
             # 2. Admin confirms booking -> booking becomes Dikonfirmasi & motor 7 becomes Disewa
             _login_admin(client)
+            def queued():
+                response = client.get("/api/v1/admin/action-queue")
+                assert response.status_code == 200
+                return next((b for b in response.json() if b["booking_code"] == created_code), None)
+
+            assert queued()["status"] == "Menunggu"
             confirm_res = client.post(f"/api/v1/admin/bookings/{created_code}/confirm")
             assert confirm_res.status_code == 200
             confirm_data = confirm_res.json()
             assert confirm_data["booking_status"] == "Dikonfirmasi"
             assert confirm_data["motor_status"] == "Disewa"
+            assert queued() is None
 
             # 3. Buyer CANNOT auto-cancel confirmed booking (status Disewa)
             _login_buyer(client)
@@ -337,6 +346,7 @@ def test_admin_confirm_disewa_locks_auto_cancel_and_reschedule_approval(verified
                 for n in dash["notifications"]
             )
 
+            assert queued()["pending_change_request"]["requested_motor_id"] == 4
             approve_res = client.post(f"/api/v1/admin/bookings/{created_code}/change-request/approve")
             assert approve_res.status_code == 200
             assert approve_res.json()["booking_status"] == "Dikonfirmasi"
@@ -346,16 +356,27 @@ def test_admin_confirm_disewa_locks_auto_cancel_and_reschedule_approval(verified
             assert dash["recent_bookings"][0]["payment_status"] == "Menunggu Pembayaran"
             assert client.post(start_url).status_code == 409
             _login_buyer(client)
+
+            def rental_count():
+                return client.get("/api/v1/motors/4").json()["rental_count"]
+
+            before = rental_count()
             assert client.post(f"/api/v1/bookings/{created_code}/debug-pay").status_code == 200
+            assert rental_count() == before
             _login_admin(client)
             paid = client.get("/api/v1/admin/dashboard", params={"search": created_code}).json()
             assert paid["recent_bookings"][0]["payment_status"] == "Lunas"
             assert client.post(start_url).json()["booking_status"] == "Berjalan"
             assert client.post(start_url).status_code == 409
+            _login_buyer(client)
+            assert rental_count() == before + 1
+            _login_admin(client)
             complete_res = client.post(f"/api/v1/admin/bookings/{created_code}/complete")
             assert complete_res.status_code == 200
             assert complete_res.json()["booking_status"] == "Selesai"
             assert complete_res.json()["motor_status"] == "Tersedia"
+            _login_buyer(client)
+            assert rental_count() == before + 1
         finally:
             with get_write_connection() as conn:
                 if created_code:

@@ -5,7 +5,7 @@ from __future__ import annotations
 import sqlite3
 from fastapi.testclient import TestClient
 
-from app.database import get_read_connection
+from app.database import get_read_connection, get_write_connection
 from app.schema import init_db
 from app.security import create_signed_token, hash_password, verify_password, verify_signed_token
 from main import app
@@ -15,6 +15,68 @@ def _login_as(client: TestClient, email: str, password: str) -> dict:
     res = client.post("/api/v1/auth/login", json={"email": email, "password": password})
     assert res.status_code == 200, res.text
     return res.json()
+
+
+def test_notification_filters_and_paging(monkeypatch):
+    monkeypatch.setattr(app, "middleware_stack", None)
+    with TestClient(app) as client:
+        _login_as(client, "admin@baliride.id", "AdminBali2026!")
+        with get_write_connection() as db:
+            db.executemany("""
+                INSERT INTO admin_notifications(event_type, booking_code, title, message, is_read, created_at)
+                VALUES (?, 'TEST-FILTER', 'Test', 'Test', ?, datetime('now', ?))
+            """, [("UBAH_JADWAL", 0, "-1 hour")] * 4 + [
+                ("UBAH_JADWAL", 1, "-1 hour"), ("UBAH_JADWAL", 0, "-2 days"),
+                ("PEMBATALAN", 0, "-1 hour")])
+        try:
+            params = dict(notification_type="UBAH_JADWAL", notification_state="unread",
+                          notification_period="24h", notification_page=1)
+            url = "/api/v1/admin/dashboard"
+            first = client.get(url, params=params).json()
+            assert first["notification_count"] == 4 and first["notification_pages"] == 2
+            assert len(first["notifications"]) == 3
+            params["notification_page"] = 2
+            second = client.get(url, params=params).json()
+            assert len(second["notifications"]) == 1
+            assert second["notifications"][0] not in first["notifications"]
+            params["notification_state"] = "read"
+            read = client.get(url, params=params).json()
+            assert read["notification_page"] == 1 and read["notifications"][0]["is_read"]
+            assert read["kpi"] == first["kpi"]
+        finally:
+            with get_write_connection() as db:
+                db.execute("DELETE FROM admin_notifications WHERE booking_code='TEST-FILTER'")
+
+
+def test_dashboard_periods(monkeypatch):
+    monkeypatch.setattr(app, "middleware_stack", None)
+    with TestClient(app) as client:
+        _login_as(client, "admin@baliride.id", "AdminBali2026!")
+        url = "/api/v1/admin/dashboard"
+        periods = ["24h", "7d", "30d", "365d", "all"]
+
+        def summary(period):
+            return client.get(url, params={"period": period}).json()["kpi"]
+
+        before = {p: summary(p) for p in periods}
+        try:
+            with get_write_connection() as db:
+                db.executemany("""
+                    INSERT INTO bookings(booking_code, user_id, motor_id, pickup_location_id,
+                        start_date, end_date, duration_days, daily_rate_snapshot, total_cost, status, created_at)
+                    SELECT ?, user_id, motor_id, pickup_location_id, start_date, end_date, duration_days,
+                        daily_rate_snapshot, 100000, 'Dikonfirmasi', datetime('now', ?) FROM bookings LIMIT 1
+                """, [(f"TEST-PERIOD-{d}", f"-{d} days") for d in (0, 3, 15, 90, 400)])
+            for count, period in enumerate(periods, 1):
+                kpi = summary(period)
+                for field in ("total_orders", "active_orders"):
+                    assert kpi[field] == before[period][field] + count
+                assert kpi["total_revenue_idr"] == before[period]["total_revenue_idr"] + 100000 * count
+                assert kpi["fleet_by_status"] == before["all"]["fleet_by_status"]
+            assert client.get(url, params={"period": "invalid"}).status_code == 422
+        finally:
+            with get_write_connection() as db:
+                db.execute("DELETE FROM bookings WHERE booking_code LIKE 'TEST-PERIOD-%'")
 
 
 def test_login_validation_and_role_separation():
@@ -49,7 +111,14 @@ def test_login_validation_and_role_separation():
         dash_page = client.get("/admin/dashboard")
         assert dash_page.status_code == 200
         assert "Dashboard Pengelola Rental" in dash_page.text
-        assert "admin-notifications-list" in dash_page.text
+        assert "admin-notifications-list" not in dash_page.text
+        assert "ride-activity" in dash_page.text
+        assert 'id="running-list"' in dash_page.text
+        assert 'href="/admin/pesanan"' in dash_page.text
+        assert 'id="order-list"' not in dash_page.text
+        orders = client.get("/admin/pesanan")
+        assert orders.status_code == 200
+        assert 'id="order-list"' in orders.text and 'id="running-list"' not in orders.text
         assert "admin-confirm-modal" in dash_page.text
         assert "admin_dashboard.js?v=20261212-2" in dash_page.text
         assert 'href="/katalog"' not in dash_page.text
@@ -76,6 +145,7 @@ def test_login_validation_and_role_separation():
 
         assert client.get("/katalog").status_code == 200
         assert client.get("/pemesanan").status_code == 200
+        assert client.get("/admin/pesanan").status_code == 403
         assert client.get("/admin/dashboard").status_code == 403
         assert client.get("/api/v1/admin/dashboard").status_code == 403
 
@@ -96,6 +166,9 @@ def test_health_and_dashboard_api_data():
         assert data["security_posture"]["foreign_keys_enabled"] is True
         assert data["security_posture"]["read_only_dashboard_queries"] is True
         assert len(data["recent_bookings"]) >= 1
+        running = data["running_bookings"]
+        assert len(running) == data["kpi"]["orders_by_status"]["Berjalan"]
+        assert all(b["status"] == "Berjalan" and b["user_id"] and b["motor_cover_image"] for b in running)
         assert len(data["fleet_overview"]) >= 1
         assert "notifications" in data
         assert "unread_notification_count" in data

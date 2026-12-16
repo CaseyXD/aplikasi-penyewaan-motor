@@ -29,6 +29,7 @@
         [/^Plat(:?) /, "Plate$1 "],
         [/^Tahun (\d+)$/, "Year $1"],
         [/^Menunggu konfirmasi: (\d+)$/, "Pending confirmation: $1"],
+        [/^([0-9]+) notifikasi$/, "$1 notifications"],
         [/^Pelanggan terdaftar: (\d+)$/, "Registered customers: $1"],
         [/^Dari total (\d+) unit motor$/, "Out of $1 motorcycles"],
         [/^(\d+) Belum Dibaca$/, "$1 unread"],
@@ -84,6 +85,7 @@
             }
         }
         return text
+            .replace(/^([0-9]+) kali$/, (_, n) => n + (n === "1" ? " time" : " times"))
             .replace(/^([^:]+):(?: (.*))?$/, (_, name, value) => label(name) + ":" + (value ? " " + label(value) : ""))
             .replace(/(\d{4}-\d\d-\d\d) s\/d /g, "$1 to ")
             .replace(/(\d+) (hari|hr)\b/g, (_, n) => n + (n === "1" ? " day" : " days"))

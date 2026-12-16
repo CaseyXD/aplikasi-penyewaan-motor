@@ -1,0 +1,16 @@
+<section class="panel" id="orders-panel">
+    <div class="order-tabs" aria-label="Status pesanan">
+        {% for label in ['Semua', 'Belum Bayar', 'Menunggu', 'Dikonfirmasi', 'Berjalan', 'Selesai', 'Dibatalkan'] %}
+        <button type="button" data-filter="{{ label }}" aria-pressed="{{ 'true' if loop.first else 'false' }}">{{ label }}</button>
+        {% endfor %}
+    </div>
+    <form id="order-filters">
+        <input type="search" id="search-input" aria-label="Cari pesanan" placeholder="Cari kode pesanan, pembeli, motor, atau pelat">
+        <select id="payment-filter" aria-label="Metode pembayaran"><option value="">Semua metode pembayaran</option></select>
+        <button type="submit" class="btn-confirm-sm">Terapkan</button>
+        <button type="reset" class="btn-secondary-sm">Atur Ulang</button>
+    </form>
+    <h2 id="order-count" aria-live="polite">Memuat pesanan...</h2>
+    <div id="order-list" class="rental-list"></div>
+    <nav id="order-pages" aria-label="Halaman pesanan"></nav>
+</section>

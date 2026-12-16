@@ -80,6 +80,16 @@ class BookingChangeRequestInfo(BaseModel):
 
 
 class RecentBookingItem(BaseModel):
+    created_at: Optional[str] = None
+    paid_at: Optional[str] = None
+    daily_rate_snapshot: Optional[int] = None
+    pickup_address: Optional[str] = None
+    user_id: Optional[int] = None
+    avatar: Optional[str] = None
+    motor_cover_image: Optional[str] = None
+    payment_method: Optional[str] = None
+    payment_channel: Optional[str] = None
+    notes: Optional[str] = None
     payment_status: Optional[PaymentStatusType] = None
     document_id: Optional[int] = None
     account_document_status: Optional[str] = None
@@ -133,9 +143,13 @@ class AdminNotificationItem(BaseModel):
 class AdminDashboardResponse(BaseModel):
     kpi: DashboardKPI
     recent_bookings: list[RecentBookingItem]
+    running_bookings: list[RecentBookingItem] = Field(default_factory=list)
     fleet_overview: list[FleetOverviewItem]
     security_posture: SecurityPostureSummary
     notifications: list[AdminNotificationItem] = Field(default_factory=list)
+    notification_count: int = 0
+    notification_page: int = 1
+    notification_pages: int = 1
     unread_notification_count: int = 0
     gantt_phase_info: dict[str, str] = Field(default_factory=dict)
 
@@ -243,6 +257,7 @@ class MotorCatalogItem(BaseModel):
 
 
 class MotorDetailResponse(MotorCatalogItem):
+    rental_count: int = Field(ge=0)
     category_description: str
     images: list[str] = Field(default_factory=list)
     booked_ranges: list[MotorBookedRange] = Field(default_factory=list)

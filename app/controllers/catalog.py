@@ -273,7 +273,16 @@ async def get_motor_detail(motor_id: int) -> MotorDetailResponse:
                 m.status,
                 m.specs_summary,
                 m.description,
-                COALESCE(m.description_en, '') AS description_en
+                COALESCE(m.description_en, '') AS description_en,
+                (SELECT COUNT(*) FROM bookings b
+                 WHERE b.motor_id = m.id AND b.payment_status = 'Lunas'
+                   AND (b.status = 'Berjalan' OR (
+                       b.status = 'Selesai' AND EXISTS (
+                           SELECT 1 FROM audit_logs a
+                           WHERE a.action = 'START_RENTAL' AND a.target_table = 'bookings'
+                             AND a.target_id = CAST(b.id AS TEXT) AND a.details = b.booking_code
+                       )
+                   ))) AS rental_count
             FROM motors m
             INNER JOIN motor_categories mc ON m.category_id = mc.id
             WHERE m.id = ?

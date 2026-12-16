@@ -7,11 +7,12 @@
     <link rel="stylesheet" href="/static/css/customer.css">
     <link rel="stylesheet" href="/static/css/portal.css">
     {% include "map_assets.html" %}
+    <link rel="stylesheet" href="/static/css/brand.css">
 </head>
 <body>
 <header class="topbar-nav">
     <div class="topbar-inner">
-        <a class="brand" href="/admin/dashboard"><span class="brand-mark">BR</span> BaliRide Admin</a>
+        <a class="brand" href="/admin/dashboard"><span class="brand-mark" aria-hidden="true"></span> BaliRide Admin</a>
         <a class="nav-link" href="/admin/dashboard">← Dashboard</a>
         {% set desk = true %}{% include "portal_tools.html" %}
         <button type="button" class="nav-link" id="logout-btn">Keluar</button>

@@ -1,19 +1,5 @@
 "use strict";
 (() => {
-    for (const card of document.querySelectorAll("details.doc-card")) {
-        card.addEventListener("toggle", () => {
-            if (card.open) {
-                card.querySelectorAll("img[data-src]").forEach(img => {
-                    img.src = img.dataset.src;
-                    delete img.dataset.src;
-                });
-            }
-        });
-        if (location.hash === "#" + card.id) {
-            card.open = true;
-            card.scrollIntoView();
-        }
-    }
     const upload = document.getElementById("doc-upload");
     if (upload) {
         const fields = upload.elements;
@@ -69,14 +55,11 @@
             buttons.forEach(b => b.disabled = true);
             try {
                 const options = {method: "POST"};
-                if (upload && !reset) {
+                if (!reset) {
                     options.body = kind ? await debugDocuments(kind) : new FormData(form);
                     for (const file of options.body.values()) {
                         if (file instanceof File && file.size > 5242880) throw Error("Ukuran tiap foto maksimal 5 MB.");
                     }
-                } else if (!upload) {
-                    options.headers = {"Content-Type": "application/json"};
-                    options.body = JSON.stringify({status: event.submitter.value, note: form.elements.note.value});
                 }
                 const response = await fetch(reset || form.action, options);
                 if (!response.ok) {

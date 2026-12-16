@@ -6,12 +6,14 @@
     <title>{{ app_name }}</title>
     <link rel="stylesheet" href="/static/css/admin.css?v=20261213-1">
     <link rel="stylesheet" href="/static/css/portal.css">
+    <link rel="stylesheet" href="/static/css/admin_orders.css">
+    <link rel="stylesheet" href="/static/css/brand.css">
 </head>
 <body>
     <div class="app-shell">
         <aside class="sidebar">
             <div class="brand">
-                <div class="brand-mark">BR</div>
+                <span class="brand-mark" aria-hidden="true"></span>
                 <div>
                     <div class="brand-title">BaliRide</div>
                     <div class="brand-sub">Panel Pengelola Rental</div>
@@ -20,7 +22,7 @@
 
             <nav class="nav-menu" aria-label="Navigasi Admin">
                 <div class="nav-section-label">Menu Utama</div>
-                <a href="/admin/dashboard" class="nav-item active">
+                <a href="/admin/dashboard" class="nav-item{% if not orders_page %} active{% endif %}">
                     <span>Dashboard</span>
                 </a>
 
@@ -28,12 +30,7 @@
                 <a href="/admin/armada" class="nav-item">
                     <span>Data Armada Motor</span>
                 </a>
-                <button type="button" class="nav-item nav-planned" data-title="Manajemen Pesanan" data-desc="Halaman verifikasi pesanan dan pembaruan status penyewaan sedang dalam tahap pengembangan.">
-                    <span>Daftar Pesanan</span>
-                </button>
-                <button type="button" class="nav-item nav-planned" data-title="Autentikasi & Hak Akses" data-desc="Halaman manajemen akun pengelola dan pelanggan sedang dalam tahap pengembangan.">
-                    <span>Pengguna &amp; Akses</span>
-                </button>
+                <a href="/admin/pesanan" class="nav-item{% if orders_page %} active{% endif %}">Daftar Pesanan</a>
 
                 <div class="nav-section-label">Sistem</div>
                 <a href="/docs" target="_blank" rel="noopener noreferrer" class="nav-item">
@@ -53,13 +50,22 @@
         <main class="main-content">
             <header class="topbar">
                 <div>
+                    {% if orders_page %}
+                    <h1>Daftar Pesanan</h1>
+                    <p class="subtitle">Kelola pembayaran, jadwal, dan serah terima motor.</p>
+                    {% else %}
                     <h1>Dashboard Pengelola Rental</h1>
-                    <p class="subtitle">Ringkasan operasional, status pesanan, ketersediaan armada, dan keamanan basis data lokal.</p>
+                    <p class="subtitle">Pantau pesanan, permintaan pembeli, dan ketersediaan armada.</p>
+                    {% endif %}
                 </div>
                 <div class="topbar-actions">
                     {% set desk = true %}{% include "portal_tools.html" %}
-                    <span class="security-chip" id="security-chip">DB Terlindungi (Read-Only Query)</span>
-                    <button type="button" id="refresh-btn" class="btn-primary">Muat Ulang Data</button>
+                    <button type="button" id="refresh-btn" class="btn-primary">
+                        <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                            <path d="M20 4v7h-7M20 11a8 8 0 1 0-2 6.5"/>
+                        </svg>
+                        <span>Muat Ulang Data</span>
+                    </button>
                 </div>
             </header>
 
@@ -76,38 +82,45 @@
                 <button type="button" id="admin-action-close" class="banner-close" aria-label="Tutup">&times;</button>
             </div>
 
-            <section class="panel notif-panel" aria-label="Notifikasi Peringatan Admin">
-                <div class="panel-header">
-                    <div>
-                        <h2>Notifikasi Peringatan Aktivitas Pembeli</h2>
-                        <p class="panel-sub">Peringatan otomatis saat pembeli membuat pesanan baru, membatalkan, atau mengajukan ubah jadwal.</p>
+            {% if orders_page %}
+            {% include "admin_orders.html" %}
+            {% else %}
+            <section class="split-grid">
+                <section class="panel verification-panel" id="verification-queue" aria-labelledby="verification-heading">
+                    <div class="panel-header">
+                        <div>
+                            <h2 id="verification-heading">Permintaan Verifikasi Pembeli</h2>
+                            <p class="panel-sub">Pengajuan terlama ditampilkan lebih dulu. Pembeli menunggu persetujuan untuk menyewa.</p>
+                        </div>
+                        <span class="panel-tag notif-badge" id="verification-count" hidden></span>
                     </div>
-                    <div class="topbar-actions">
-                        <span class="panel-tag notif-badge" id="notif-unread-badge">0 Belum Dibaca</span>
-                        <button type="button" id="mark-all-read-btn" class="btn-secondary-sm">Tandai Semua Dibaca</button>
+                    <div class="notif-list" id="verification-list">
+                        <div class="empty-cell">Memuat permintaan verifikasi...</div>
                     </div>
-                </div>
-                <div id="verification-warning" role="status" aria-live="polite"></div>
-                <div id="admin-notifications-list" class="notif-list">
-                    <div class="empty-cell">Memuat notifikasi...</div>
-                </div>
+                    <p class="notif-msg" id="verification-error" role="alert" hidden>Gagal memperbarui antrean. <a href="/admin/dokumen">Buka halaman dokumen</a></p>
+                </section>
+                <article class="panel">
+                    <div class="panel-header">
+                        <h2>Ringkasan Status Pesanan</h2>
+                        <span class="panel-tag" id="status-period">Semua waktu</span>
+                    </div>
+                    <div id="order-status-bars" class="status-bars"></div>
+                </article>
             </section>
 
-            <section class="panel verification-panel" id="verification-queue" aria-labelledby="verification-heading">
-                <div class="panel-header">
-                    <div>
-                        <h2 id="verification-heading">Permintaan Verifikasi Pembeli</h2>
-                        <p class="panel-sub">Pengajuan terlama ditampilkan lebih dulu. Pembeli menunggu persetujuan untuk menyewa.</p>
-                    </div>
-                    <span class="panel-tag notif-badge" id="verification-count" hidden></span>
+            <div class="panel-header kpi-period">
+                <div>
+                    <h2>Ringkasan Operasional</h2>
+                    <p class="panel-sub">Periode mengikuti waktu pemesanan dan pendaftaran pelanggan. Ketersediaan armada selalu terkini.</p>
                 </div>
-                <div class="notif-list" id="verification-list">
-                    <div class="empty-cell">Memuat permintaan verifikasi...</div>
+                <div class="running-tools">
+                    <label for="kpi-period">Periode</label>
+                    <select class="btn-secondary-sm" id="kpi-period">
+                        {% include "period_options.html" %}
+                    </select>
                 </div>
-                <p class="notif-msg" id="verification-error" role="alert" hidden>Gagal memperbarui antrean. <a href="/admin/dokumen">Buka halaman dokumen</a></p>
-            </section>
-
-            <section class="kpi-grid" aria-label="Indikator Utama">
+            </div>
+            <section class="kpi-grid" aria-live="polite" aria-label="Indikator Utama">
                 <article class="kpi-card">
                     <div class="kpi-label">Total Pesanan</div>
                     <div class="kpi-value" id="kpi-total-orders">-</div>
@@ -119,7 +132,7 @@
                     <div class="kpi-meta">Status Dikonfirmasi &amp; Berjalan</div>
                 </article>
                 <article class="kpi-card">
-                    <div class="kpi-label">Armada Tersedia</div>
+                    <div class="kpi-label">Armada Tersedia Saat Ini</div>
                     <div class="kpi-value" id="kpi-fleet-available">-</div>
                     <div class="kpi-meta" id="kpi-fleet-total">Dari total - unit motor</div>
                 </article>
@@ -130,61 +143,71 @@
                 </article>
             </section>
 
-            <section class="split-grid">
-                <article class="panel">
-                    <div class="panel-header">
-                        <h2>Ringkasan Status Pesanan</h2>
-                        <span class="panel-tag">Terkini</span>
+            <article class="panel work-panel" id="work-panel" aria-labelledby="work-heading">
+                <div class="work-head">
+                    <svg width="40" height="40" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" aria-hidden="true">
+                        <circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/>
+                    </svg>
+                    <div>
+                        <h2 id="work-heading">Perlu Tindakan Admin</h2>
+                        <p>Semua periode</p>
                     </div>
-                    <div id="order-status-bars" class="status-bars"></div>
-                </article>
+                    <div class="work-tools">
+                        <label for="work-sort">Urutkan</label>
+                        <select id="work-sort" class="btn-secondary-sm">
+                            <option value="start">Jadwal mulai terdekat</option>
+                            <option value="new">Pesanan terbaru</option>
+                            <option value="old">Pesanan terlama</option>
+                            <option value="name">Nama pembeli A–Z</option>
+                            <option value="reverse">Nama pembeli Z–A</option>
+                            <option value="cost">Biaya tertinggi</option>
+                        </select>
+                        <button type="button" class="btn-secondary-sm" id="work-toggle" aria-expanded="true" aria-controls="work-details">Sembunyikan</button>
+                        <a href="/admin/pesanan">Daftar Pesanan →</a>
+                    </div>
+                </div>
+                <div class="work-tabs" aria-label="Jenis tindakan">
+                    {% for key, label in [('all','Semua'), ('confirm','Konfirmasi'), ('change','Ubah jadwal'), ('handover','Serah terima')] %}
+                    <button type="button" data-work="{{ key }}" aria-pressed="{{ 'true' if loop.first else 'false' }}">
+                        <strong>–</strong><span>{{ label }}</span>
+                    </button>
+                    {% endfor %}
+                </div>
+                <div id="work-details">
+                    <div id="work-list" aria-live="polite">Memuat pesanan...</div>
+                    <nav id="work-pages" class="summary-pages" aria-label="Halaman tindakan admin" hidden>
+                        <button type="button" aria-label="Halaman sebelumnya">‹</button>
+                        <span class="page-numbers"></span>
+                        <button type="button" aria-label="Halaman berikutnya">›</button>
+                    </nav>
+                </div>
+                <p id="work-error" role="alert" hidden>Gagal memperbarui antrean. Muat ulang halaman.</p>
+            </article>
 
-                <article class="panel">
-                    <div class="panel-header">
-                        <h2>Status Keamanan Sistem</h2>
-                        <span class="panel-tag tag-secure">Terlindungi</span>
-                    </div>
-                    <dl class="security-list" id="security-posture-list"></dl>
-                </article>
-            </section>
 
             <section class="panel">
-                <div class="panel-header table-header">
-                    <div>
-                        <h2>Pesanan Terbaru</h2>
-                        <p class="panel-sub">Pantau dan cari transaksi penyewaan motor berdasarkan status atau kata kunci.</p>
-                    </div>
-                    <div class="filter-controls">
-                        <input type="search" id="search-input" placeholder="Cari kode, pelanggan, motor..." maxlength="60" aria-label="Cari pesanan">
-                        <select id="status-filter" aria-label="Filter status pesanan">
-                            <option value="">Semua Status</option>
-                            <option value="Menunggu">Menunggu</option>
-                            <option value="Dikonfirmasi">Dikonfirmasi</option>
-                            <option value="Berjalan">Berjalan</option>
-                            <option value="Selesai">Selesai</option>
-                            <option value="Dibatalkan">Dibatalkan</option>
+                <div class="panel-header">
+                    <h2>Penyewaan Sedang Berjalan</h2>
+                    <div class="running-tools">
+                        <label for="running-sort">Urutkan</label>
+                        <select id="running-sort" class="btn-secondary-sm">
+                            <option value="new" selected>Pesanan terbaru</option>
+                            <option value="due">Pengembalian terdekat</option>
+                            <option value="old">Pesanan terlama</option>
+                            <option value="name">Nama pembeli A–Z</option>
+                            <option value="reverse">Nama pembeli Z–A</option>
+                            <option value="motor">Nama motor A–Z</option>
+                            <option value="cost">Biaya tertinggi</option>
                         </select>
+                        <a href="/admin/pesanan" class="btn-secondary-sm">Daftar Pesanan</a>
                     </div>
                 </div>
-                <div class="table-wrap">
-                    <table>
-                        <thead>
-                            <tr>
-                                <th>Kode</th>
-                                <th>Pelanggan</th>
-                                <th>Motor</th>
-                                <th>Lokasi Ambil</th>
-                                <th>Periode Sewa</th>
-                                <th>Total Biaya</th>
-                                <th>Status</th>
-                                <th>Aksi Admin</th>
-                            </tr>
-                        </thead>
-                        <tbody id="bookings-tbody">
-                            <tr><td colspan="8" class="empty-cell">Memuat data...</td></tr>
-                        </tbody>
-                    </table>
-                </div>
+                <div id="running-list" class="rental-list" aria-live="polite">Memuat penyewaan...</div>
+                <nav id="running-pages" class="summary-pages" aria-label="Halaman penyewaan berjalan" hidden>
+                    <button type="button" class="btn-secondary-sm" aria-label="Halaman sebelumnya">‹</button>
+                    <span class="page-numbers"></span>
+                    <button type="button" class="btn-secondary-sm" aria-label="Halaman berikutnya">›</button>
+                </nav>
             </section>
 
             <section class="panel">
@@ -193,7 +216,19 @@
                         <h2>Ringkasan Armada Motor</h2>
                         <p class="panel-sub">Daftar unit motor beserta kategori, tarif sewa harian, dan status ketersediaan.</p>
                     </div>
-                    <span class="panel-tag" id="fleet-summary-tag">-</span>
+                    <div class="running-tools">
+                        <span class="panel-tag" id="fleet-summary-tag">-</span>
+                        <label for="fleet-sort">Urutkan</label>
+                        <select id="fleet-sort" class="btn-secondary-sm">
+                            <option value="status">Status ketersediaan</option>
+                            <option value="name">Nama motor A–Z</option>
+                            <option value="reverse">Nama motor Z–A</option>
+                            <option value="plate">Nomor pelat</option>
+                            <option value="category">Kategori</option>
+                            <option value="low">Tarif terendah</option>
+                            <option value="high">Tarif tertinggi</option>
+                        </select>
+                    </div>
                 </div>
                 <div class="table-wrap">
                     <table>
@@ -206,12 +241,18 @@
                                 <th>Status</th>
                             </tr>
                         </thead>
-                        <tbody id="fleet-tbody">
+                        <tbody id="fleet-tbody" aria-live="polite">
                             <tr><td colspan="5" class="empty-cell">Memuat armada...</td></tr>
                         </tbody>
                     </table>
                 </div>
+                <nav id="fleet-pages" class="summary-pages" aria-label="Halaman armada motor" hidden>
+                    <button type="button" class="btn-secondary-sm" aria-label="Halaman sebelumnya">‹</button>
+                    <span class="page-numbers"></span>
+                    <button type="button" class="btn-secondary-sm" aria-label="Halaman berikutnya">›</button>
+                </nav>
             </section>
+            {% endif %}
         </main>
     </div>
 

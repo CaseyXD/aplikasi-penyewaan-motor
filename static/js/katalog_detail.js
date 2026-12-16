@@ -26,6 +26,7 @@
         category: document.getElementById("detail-category"),
         transmission: document.getElementById("detail-transmission"),
         cc: document.getElementById("detail-cc"),
+        rentalCount: document.getElementById("detail-rental-count"),
         bookedRanges: document.getElementById("detail-booked-ranges"),
         rentBtn: document.getElementById("rent-now-btn"),
         specGrid: document.getElementById("detail-spec-grid"),
@@ -131,7 +132,12 @@
             el.bcMotorName.textContent = fullName;
 
             // Hero info
-            el.brandBadge.textContent = m.brand && m.brand !== "-" ? m.brand : "BaliRide";
+            if (m.brand && m.brand !== "-" && m.brand.toLowerCase() !== "baliride") {
+                el.brandBadge.className = "mall-badge";
+                el.brandBadge.removeAttribute("role");
+                el.brandBadge.removeAttribute("aria-label");
+                el.brandBadge.textContent = m.brand;
+            }
             el.title.textContent = fullName;
             el.statusPill.textContent = m.status;
             el.statusPill.className = "pill pill-" + m.status;
@@ -141,6 +147,7 @@
             el.category.textContent = m.category_name;
             el.transmission.textContent = m.transmission;
             el.cc.textContent = m.cc + " cc";
+            el.rentalCount.textContent = m.rental_count + " kali";
 
             // Booked ranges
             el.bookedRanges.replaceChildren();

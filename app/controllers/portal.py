@@ -3,7 +3,8 @@ from io import BytesIO
 from pathlib import Path
 from typing import Literal
 
-from fastapi import APIRouter, Depends, File, Form, HTTPException, Request, Response, UploadFile
+from fastapi import APIRouter, Depends, File, Form, HTTPException, Query, Request, Response, UploadFile
+from fastapi.responses import RedirectResponse
 from fastapi.templating import Jinja2Templates
 from PIL import Image, ImageOps
 from pydantic import BaseModel, Field
@@ -46,8 +47,44 @@ def reminders(conn, uid):
     """, (uid,))]
 
 
+def admin_inbox(conn, uid, category, state, period, page):
+    # IDs are local to each source. Keep them separate even when the numbers match.
+    query = """
+        FROM (
+            SELECT id, 'notice' AS source, 'DOCUMENT' AS kind, NULL AS booking_code,
+                   'Dokumen' AS title, message, target, created, is_read
+            FROM portal_notices WHERE user_id=?
+            UNION ALL
+            SELECT id, 'activity', event_type, booking_code, title, message,
+                   '/admin/pesanan', created_at, is_read FROM admin_notifications
+        ) WHERE 1=1
+    """
+    args = [uid]
+    if category != "all":
+        query += " AND kind=?"
+        args.append(category)
+    if state != "all":
+        query += " AND is_read=?"
+        args.append(int(state == "read"))
+    if period != "all":
+        query += " AND created BETWEEN datetime('now', ?) AND datetime('now')"
+        args.append({"24h": "-24 hours", "7d": "-7 days", "30d": "-30 days", "365d": "-365 days"}[period])
+    count = conn.execute("SELECT COUNT(*) " + query, args).fetchone()[0]
+    size = 3
+    pages = max(1, (count + size - 1) // size)
+    page = min(page, pages)
+    items = conn.execute("SELECT * " + query +
+                         " ORDER BY is_read, created DESC, source, id DESC LIMIT ? OFFSET ?",
+                         [*args, size, (page - 1) * size])
+    return dict(notices=[dict(row) for row in items], page=page, pages=pages, count=count)
+
+
 @router.get("/api/v1/portal")
 def inbox(customer: int | None = None, chat: bool = False, before: int | None = None,
+          alerts: bool = False, page: int = Query(1, ge=1),
+          category: Literal["all", "DOCUMENT", "PESANAN_BARU", "PEMBATALAN", "UBAH_JADWAL"] = "all",
+          state: Literal["all", "read", "unread"] = "all",
+          period: Literal["all", "24h", "7d", "30d", "365d"] = "all",
           user=Depends(member)):
     admin = user.role == "admin"
     owner = thread_id(user, customer)
@@ -83,18 +120,27 @@ def inbox(customer: int | None = None, chat: bool = False, before: int | None = 
                 LEFT JOIN profile_photos p ON p.user_id=u.id
                 WHERE customer=? AND (? IS NULL OR m.id < ?) ORDER BY m.id DESC LIMIT 50
             """, (owner, before, before))][::-1]
-        notices = [dict(r) for r in conn.execute("""
-            SELECT id, message, target, created, is_read FROM portal_notices
-            WHERE user_id=? ORDER BY is_read, id DESC LIMIT 40
-        """, (user.id,))]
-        due = [] if admin else reminders(conn, user.id)
         unread = conn.execute(
             "SELECT COUNT(*) FROM portal_notices WHERE user_id=? AND is_read=0", (user.id,)
-        ).fetchone()[0] + sum(not n["is_read"] for n in due)
+        ).fetchone()[0]
+        if admin:
+            pending_count = conn.execute(
+                "SELECT COUNT(*) FROM rental_documents WHERE status='Menunggu Validasi'"
+            ).fetchone()[0]
+            unread += conn.execute("SELECT COUNT(*) FROM admin_notifications WHERE is_read=0").fetchone()[0]
+            inbox_data = admin_inbox(conn, user.id, category, state, period, page) if alerts else {"notices": []}
+            inbox_data["pending_documents"] = pending_count
+        else:
+            due = reminders(conn, user.id)
+            unread += sum(not n["is_read"] for n in due)
+            inbox_data = {"notices": due + [dict(r) for r in conn.execute("""
+                SELECT id, message, target, created, is_read FROM portal_notices
+                WHERE user_id=? ORDER BY is_read, id DESC LIMIT 40
+            """, (user.id,))]}
         doc = conn.execute(
             "SELECT status FROM rental_documents WHERE customer=?", (user.id,)
         ).fetchone()
-    return dict(account=user.id, desk=dict(desk) if desk else None, threads=threads, messages=messages, notices=due + notices, unread=unread,
+    return dict(account=user.id, desk=dict(desk) if desk else None, threads=threads, messages=messages, unread=unread, **inbox_data,
                 document=doc["status"] if doc else "Belum diajukan")
 
 
@@ -130,10 +176,25 @@ def read_chat(through: int, customer: int | None = None, user=Depends(member)):
     return {"read": True}
 
 
+@router.post("/api/v1/portal/read/{source}/{item_id}")
+def read_admin_item(source: Literal["notice", "activity"], item_id: int, user=Depends(require_admin_api)):
+    with get_write_connection() as conn:
+        if source == "notice":
+            result = conn.execute("UPDATE portal_notices SET is_read=1 WHERE id=? AND user_id=?", (item_id, user.id))
+        else:
+            result = conn.execute("UPDATE admin_notifications SET is_read=1 WHERE id=?", (item_id,))
+        if not result.rowcount:
+            raise HTTPException(404, "Notifikasi tidak ditemukan.")
+    return {"read": True}
+
+
 @router.post("/api/v1/portal/read")
 def read_notices(user=Depends(member)):
     with get_write_connection() as conn:
         conn.execute("UPDATE portal_notices SET is_read=1 WHERE user_id=? AND is_read=0", (user.id,))
+        if user.role == "admin":
+            conn.execute("UPDATE admin_notifications SET is_read=1 WHERE is_read=0")
+            return {"read": True}
         for item in reminders(conn, user.id):
             conn.execute("INSERT OR IGNORE INTO reminder_reads VALUES (?,?,?)",
                          (item["id"], item["end_date"], item["day"]))
@@ -176,12 +237,17 @@ def pending_documents():
 
 
 @router.get("/admin/dokumen", include_in_schema=False)
-def review_page(request: Request, user=Depends(require_admin_page)):
+def review_page(user=Depends(require_admin_page)):
+    return RedirectResponse("/admin/dashboard?review=1", status_code=303)
+
+
+@router.get("/api/v1/admin/documents/review-panel", include_in_schema=False)
+def review_panel(request: Request, user=Depends(require_admin_api)):
     with get_read_connection() as conn:
         docs = conn.execute("""
             SELECT d.id, u.full_name, d.kind, d.licence, d.address, d.status, d.note, d.submitted
             FROM rental_documents d JOIN users u ON u.id=d.customer
-            ORDER BY d.status='Menunggu Validasi' DESC, d.id DESC
+            ORDER BY d.status='Menunggu Validasi' DESC, d.submitted, d.id
         """).fetchall()
     return pages.TemplateResponse(request=request, name="admin_dokumen.html", context={"docs": docs})
 

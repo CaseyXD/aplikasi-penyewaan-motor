@@ -6,12 +6,13 @@
     <title>{% if mode == 'edit' %}Ubah Armada Motor{% else %}Tambah Armada Baru{% endif %} — {{ app_name }}</title>
     <link rel="stylesheet" href="/static/css/admin.css?v=20261213-1">
     <link rel="stylesheet" href="/static/css/portal.css">
+    <link rel="stylesheet" href="/static/css/brand.css">
 </head>
 <body>
     <div class="app-shell">
         <aside class="sidebar">
             <div class="brand">
-                <div class="brand-mark">BR</div>
+                <span class="brand-mark" aria-hidden="true"></span>
                 <div>
                     <div class="brand-title">BaliRide</div>
                     <div class="brand-sub">Panel Pengelola Rental</div>
@@ -28,12 +29,7 @@
                 <a href="/admin/armada" class="nav-item active">
                     <span>Data Armada Motor</span>
                 </a>
-                <button type="button" class="nav-item nav-planned" data-title="Manajemen Pesanan" data-desc="Halaman verifikasi pesanan dan pembaruan status penyewaan sedang dalam tahap pengembangan.">
-                    <span>Daftar Pesanan</span>
-                </button>
-                <button type="button" class="nav-item nav-planned" data-title="Autentikasi & Hak Akses" data-desc="Halaman manajemen akun pengelola dan pelanggan sedang dalam tahap pengembangan.">
-                    <span>Pengguna &amp; Akses</span>
-                </button>
+                <a href="/admin/pesanan" class="nav-item{% if orders_page %} active{% endif %}">Daftar Pesanan</a>
 
                 <div class="nav-section-label">Sistem</div>
                 <a href="/docs" target="_blank" rel="noopener noreferrer" class="nav-item">
