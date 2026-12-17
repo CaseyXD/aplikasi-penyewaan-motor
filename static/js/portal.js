@@ -6,6 +6,14 @@
     const api = "/api/v1/portal";
     const log = el("log");
     const dock = el("dock");
+    const buyerHeader = !admin && document.querySelector(".topbar-nav");
+    if (buyerHeader) {
+        const syncDock = () => {
+            dock.style.setProperty("--buyer-header-height", buyerHeader.getBoundingClientRect().height + "px");
+        };
+        syncDock();
+        new ResizeObserver(syncDock).observe(buyerHeader, { box: "border-box" });
+    }
     const mobile = matchMedia("(max-width: 900px)");
     const tabs = el("filters").querySelectorAll("button");
     let unreadOnly = false;

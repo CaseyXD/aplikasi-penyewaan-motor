@@ -242,6 +242,10 @@ details.doc-card { scroll-margin-top:100px; }
 }
 
 @media (min-width:901px) {
+    body:has(#ride-dock:not(.admin-dock)) .topbar-nav {
+        margin-right:calc(-1 * var(--dock-width));
+    }
+    #ride-dock:not(.admin-dock) { top:var(--buyer-header-height, 0px); }
     #ride-panel.reviewing { width:min(540px, calc(100vw - var(--dock-width))); }
 }
 #ride-review { min-height:0; flex:1; overflow:auto; overscroll-behavior:contain; padding:12px; }
