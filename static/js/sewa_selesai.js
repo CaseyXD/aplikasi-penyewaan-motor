@@ -162,6 +162,9 @@
                 throw new Error((body.error && body.error.message) || "Ringkasan pesanan tidak ditemukan.");
             }
             renderSummary(body);
+            root.dataset.guide = body.status === "Dibatalkan" ? "cancelled"
+                : body.status === "Selesai" ? "completed"
+                : body.payment_status === "Lunas" ? "summary" : "unpaid";
         } catch (err) {
             el.error.textContent = err.message;
             el.error.classList.remove("hidden");

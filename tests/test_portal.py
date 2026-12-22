@@ -207,19 +207,25 @@ def test_status_and_return_reminders():
                 conn.execute("DELETE FROM bookings WHERE booking_code='PORTAL-TEST'")
 
 
-def test_language_picker_is_shared_across_buyer_and_admin_pages():
+def test_language_picker_is_shared_but_only_visitors_and_buyers_get_guides():
     routes = {
-        "buyer": ("/katalog", "/katalog/1", "/pemesanan", "/profil", "/dokumen",
+        "visitor": ("/login",),
+        "buyer": ("/katalog", "/katalog/1", "/pemesanan", "/profil", "/dokumen", "/pengaturan",
                   "/sewa?motor_id=2", "/sewa/pembayaran/BR-20261201-001", "/sewa/selesai/BR-20261201-001"),
-        "admin": ("/admin/dashboard", "/admin/armada", "/admin/armada/tambah",
+        "admin": ("/admin/dashboard", "/admin/masukan", "/admin/armada", "/admin/armada/tambah",
                   "/admin/armada/1/edit", "/admin/dokumen", "/admin/profil"),
     }
     with TestClient(app) as client:
         for role, paths in routes.items():
-            login(client, role)
+            if role != "visitor":
+                login(client, role)
             for path in paths:
                 page = client.get(path)
                 assert page.status_code == 200, path
                 assert page.text.count('id="catalog-language"') == 1, path
                 assert page.text.count('/static/js/i18n_labels.js') == 1, path
                 assert page.text.count('/static/js/catalog_language.js') == 1, path
+                expected_guides = 0 if role == "admin" else 1
+                assert page.text.count('id="page-guide"') == expected_guides, path
+                assert page.text.count('/static/js/guide.js') == expected_guides, path
+                assert page.text.count('id="ride-settings"') == int(role == "buyer"), path

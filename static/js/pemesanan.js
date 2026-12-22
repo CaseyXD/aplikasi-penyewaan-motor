@@ -288,6 +288,8 @@
                 throw new Error((body.error && body.error.message) || "Gagal memuat pesanan.");
             }
             renderBookings(body.items);
+            el.cardList.closest("main").dataset.guide =
+                !body.items.length && !params.size ? "empty" : "orders";
         } catch (err) {
             el.cardList.replaceChildren();
             const errBox = document.createElement("div");

@@ -128,14 +128,15 @@
         noticePage = data.page;
         el("count").textContent = data.count + " notifikasi";
         el("read").hidden = !data.unread;
-        const labels = {DOCUMENT: "Dokumen", PESANAN_BARU: "Pesanan Baru",
+        const labels = {DOCUMENT: "Dokumen", FEEDBACK: "Masukan Layanan", PESANAN_BARU: "Pesanan Baru",
             PEMBATALAN: "Pembatalan", UBAH_JADWAL: "Ubah Jadwal"};
         const cards = data.notices.map(item => {
             const card = node("article", undefined, "ride-activity-card" + (item.is_read ? "" : " unread"));
             const meta = node("div", undefined, "ride-activity-meta");
             meta.append(node("b", labels[item.kind]), node("time", stamp(item.created) + " WITA"));
             const actions = node("div", undefined, "ride-activity-actions");
-            const details = node("a", item.booking_code ? "Periksa rincian" : "Buka dokumen");
+            const details = node("a", item.kind === "FEEDBACK" ? "Buka masukan"
+                : item.booking_code ? "Periksa rincian" : "Buka dokumen");
             details.href = item.booking_code
                 ? "/admin/pesanan?booking=" + encodeURIComponent(item.booking_code) : item.target;
             actions.append(details);
@@ -468,6 +469,7 @@
     el("search").oninput = renderList;
     el("back").onclick = () => show("list");
     el("close").onclick = () => show("");
+    if (!admin) el("blocked").onclick = () => show("");
     panel.addEventListener("keydown", event => {
         if (lightbox?.open || !mobile.matches || event.key !== "Tab") return;
         const controls = [...panel.querySelectorAll("button:enabled, input:enabled, select:enabled, textarea:enabled, summary, a[href]")]
@@ -486,6 +488,9 @@
         try { await request("/read", {}); await refresh(); }
         catch (err) { error(err.message); }
     };
+    el("body").addEventListener("keydown", event => {
+        if (event.key === "Enter" && dock.dataset.enter === "0") event.preventDefault();
+    });
     el("send").onsubmit = async event => {
         event.preventDefault();
         const input = el("body"), button = el("send").querySelector("button");

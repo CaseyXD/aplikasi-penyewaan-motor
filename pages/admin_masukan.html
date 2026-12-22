@@ -1,0 +1,66 @@
+<!doctype html>
+<html lang="id">
+<head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <title>Masukan Layanan | BaliRide</title>
+    <link rel="stylesheet" href="/static/css/admin.css">
+    <link rel="stylesheet" href="/static/css/portal.css">
+    <link rel="stylesheet" href="/static/css/brand.css">
+    <link rel="stylesheet" href="/static/css/admin_feedback.css">
+</head>
+<body>
+<div class="app-shell">
+    {% include "admin_sidebar.html" %}
+    <main class="main-content">
+        <header class="topbar">
+            <div>
+                <h1>Masukan Layanan</h1>
+                <p class="subtitle">Jawaban survei situs dan laporan tertulis dari pembeli.</p>
+            </div>
+            <div class="topbar-actions">
+                {% set desk = true %}{% include "portal_tools.html" %}
+                <a class="btn-secondary-sm" href="{{ request.url.path }}{% if feedback_id %}?feedback_id={{ feedback_id }}{% else %}?reports={{ reports|int }}&amp;page={{ page }}{% endif %}">Muat ulang</a>
+            </div>
+        </header>
+        <nav class="feedback-tabs">
+            <a href="/admin/masukan" {% if not reports and not feedback_id %}aria-current="page"{% endif %}>Semua survei</a>
+            <a href="/admin/masukan?reports=1" {% if reports and not feedback_id %}aria-current="page"{% endif %}>Dengan laporan</a>
+        </nav>
+        {% for item in feedback %}
+        <details class="panel feedback-card" {% if feedback_id %}open{% endif %}>
+            <summary>
+                <span class="feedback-sender" translate="no">{{ item.full_name }} · #{{ item.customer }}</span>
+                <span class="feedback-score"><span>Nilai keseluruhan</span> {{ item.overall }}/5</span>
+                <span class="feedback-meta">
+                    <time translate="no">{{ item.submitted_wita }} WITA</time>
+                    {% if item.category %}<b>{{ item.category }}</b>{% endif %}
+                </span>
+            </summary>
+            {% if item.category %}
+            <section class="feedback-report">
+                <h2>Laporan tertulis</h2>
+                <p translate="no" dir="auto">{{ item.description }}</p>
+            </section>
+            {% endif %}
+            <dl>
+                {% for key, question, low, high in questions %}
+                <div><dt>{{ question }}</dt><dd>{% if item[key] %}{{ item[key] }}/5{% else %}Belum mencoba{% endif %}</dd></div>
+                {% endfor %}
+            </dl>
+        </details>
+        {% else %}
+        <p class="panel">{{ 'Masukan tidak ditemukan.' if feedback_id else 'Belum ada laporan tertulis.' if reports else 'Belum ada survei.' }}</p>
+        {% endfor %}
+        {% if not feedback_id and (page > 1 or has_more) %}
+        <nav class="feedback-tabs">
+            {% if page > 1 %}<a href="?reports={{ reports|int }}&amp;page={{ page-1 }}">Sebelumnya</a>{% endif %}
+            {% if has_more %}<a href="?reports={{ reports|int }}&amp;page={{ page+1 }}">Berikutnya</a>{% endif %}
+        </nav>
+        {% endif %}
+    </main>
+</div>
+<script src="/static/js/session_actions.js"></script>
+{% include "portal_panel.html" %}
+</body>
+</html>

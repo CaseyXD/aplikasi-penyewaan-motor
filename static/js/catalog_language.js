@@ -15,6 +15,7 @@
     ].join(",");
     const label = text => englishLabels.get(text) ?? text;
     const patterns = [
+        [/^Dokumen Anda belum valid · (.+)$/, (_, status) => "Documents not yet verified · " + label(status)],
         [/^\[Pesanan Baru\] Pesanan Baru Menunggu Konfirmasi /, "[New booking] Awaiting confirmation "],
         [/^\[Pembatalan\] Pembatalan Pesanan oleh Pembeli /, "[Cancellation] Customer cancelled booking "],
         [/^\[Ubah Jadwal\] Permintaan Ubah Jadwal \/ Pesanan /, "[Change] Booking change requested "],

@@ -192,6 +192,7 @@
                 ? m.description
                 : document.documentElement.lang === "en" ? (m.specs_summary || fullName)
                 : (m.specs_summary ? "Unit " + fullName + " (" + m.specs_summary + "). Siap disewa untuk area Bali." : "Unit " + fullName + " siap disewa untuk perjalanan Anda di Bali.");
+            root.dataset.guide = m.status === "Perawatan" ? "maintenance" : "detail";
         } catch (err) {
             el.error.textContent = err.message;
             el.error.classList.remove("hidden");

@@ -1,0 +1,48 @@
+.main-content { min-width:0; gap:16px; }
+.topbar-actions a, .feedback-tabs a { text-decoration:none; }
+.feedback-tabs, .feedback-meta {
+    display:flex; flex-wrap:wrap; align-items:center; gap:10px;
+}
+.feedback-tabs a {
+    display:inline-flex; align-items:center; min-height:42px; padding:8px 14px;
+    font-size:.9rem; font-weight:600; color:#40536a; border:1px solid var(--border);
+    border-radius:9px; background:white;
+}
+.feedback-tabs a:is([aria-current],:hover) { background:#0f766e; border-color:#0f766e; color:white; }
+.feedback-card { overflow-wrap:anywhere; padding:0; }
+.feedback-card summary { cursor:pointer; padding:18px; }
+.feedback-card summary::marker { color:var(--primary-dark); }
+.feedback-sender { font-weight:650; }
+.feedback-score {
+    float:right; padding:4px 10px; border-radius:8px; font-size:.85rem;
+    background:#e5f8f4; color:#115e59; font-weight:650;
+}
+.feedback-meta { margin:6px 0 0 1.1rem; font-size:.84rem; color:#54677b; }
+.feedback-meta b { color:#92400e; font-weight:600; }
+.feedback-card dl { padding:0 18px 10px; font-size:.92rem; }
+.feedback-card dl div {
+    display:flex; align-items:baseline; justify-content:space-between; gap:12px;
+    border-top:1px solid #e6eef1; padding:12px 0;
+}
+.feedback-card dd { color:var(--primary-dark); font-weight:650; flex:none; }
+.feedback-report { margin:0 18px 16px; padding:16px; background:#f3f6f9; border-radius:10px; }
+.feedback-report h2 { color:#45596c; font-size:.85rem; }
+.feedback-report p { white-space:pre-wrap; margin-top:6px; }
+@media(max-width:1024px) {
+    .app-shell { grid-template-columns:minmax(0,1fr); grid-template-rows:auto 1fr; }
+    .sidebar { padding:12px 16px; }
+    .sidebar .brand { padding:0; border:0; }
+    .sidebar .brand-mark { width:36px; height:36px; }
+    .sidebar .brand-sub, .sidebar-footer, .nav-section-label { display:none; }
+    .nav-menu { display:grid; grid-template-columns:repeat(3,minmax(0,1fr)); margin-top:10px; gap:3px; }
+    .nav-item { padding:6px; font-size:.8rem; justify-content:center; text-align:center; min-height:40px; }
+}
+@media(max-width:700px) {
+    .main-content { padding:16px; }
+    .topbar { gap:10px; }
+    .topbar h1 { font-size:1.3rem; }
+    .feedback-tabs a { padding:8px 10px; font-size:.84rem; }
+    .feedback-score { display:table; float:none; margin:8px 0 0 1.1rem; }
+    .feedback-meta { gap:5px; }
+    .feedback-card dd { max-width:32%; text-align:right; }
+}

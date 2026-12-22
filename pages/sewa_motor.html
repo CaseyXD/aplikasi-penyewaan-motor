@@ -58,6 +58,7 @@
             </div>
         </section>
 
+        {% set guide_topic = "checkout" %}{% include "guide.html" %}
         <section class="zalora-address-bar">
             <div>
                 <div class="zalora-address-title">
@@ -70,7 +71,8 @@
 
         <div id="booking-feedback" class="alert hidden" role="status" style="margin-bottom: 1rem;"></div>
 
-        <form id="booking-form" class="checkout-grid" data-preselected-motor="{{ preselected_motor_id or '' }}">
+        <form id="booking-form" class="checkout-grid" data-preselected-motor="{{ preselected_motor_id or '' }}"
+              data-pickup="{{ request.state.preferences.pickup_id or '' }}" data-payment="{{ request.state.preferences.payment_method }}">
             <section class="panel form-stack">
                 <div class="panel-header">
                     <div>

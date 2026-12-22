@@ -18,7 +18,7 @@
             <a class="nav-link active" href="/dokumen">Dokumen</a>
         </nav>
         <div class="doc-tools">
-            <a class="nav-link desk-profile" href="/profil"><span data-avatar>BR</span>{{ buyer_username }}</a>
+            <a class="nav-link desk-profile" href="/profil" aria-label="Profil Saya"><span data-avatar>BR</span><span class="buyer-name">{{ buyer_username }}</span></a>
             {% include "portal_tools.html" %}
             <button type="button" id="logout-btn" class="nav-link nav-link-outline">Keluar</button>
         </div>
@@ -26,7 +26,7 @@
 </header>
 <main class="doc-page">
     <div class="doc-line"><h1>Dokumen sewa</h1><strong class="doc-status" data-status="{{ doc.status if doc else 'Belum diajukan' }}">{{ doc.status if doc else 'Belum diajukan' }}</strong></div>
-    <p>Admin memeriksa kelengkapan dokumen. Hasil pemeriksaan masuk ke notifikasi Anda.</p>
+    {% set guide_topic = "documents" %}{% include "guide.html" %}
     {% if doc %}
     <section class="doc-card">
         <b>{{ 'KTP Indonesia' if doc.kind == 'local' else 'ID luar negeri' }} · {{ doc.licence }}</b>
@@ -66,7 +66,7 @@
         </div>
         <div id="doc-local">
             <label>Alamat rumah lengkap untuk penagihan
-                <textarea name="address" rows="3" minlength="15" maxlength="500" placeholder="Jalan, nomor rumah, desa/kelurahan, kecamatan, kota, provinsi dan kode pos">{{ doc.address if doc else '' }}</textarea>
+                <textarea name="address" rows="3" minlength="15" maxlength="500" placeholder="Jalan, nomor rumah, desa/kelurahan, kecamatan, kota, provinsi dan kode pos">{{ request.state.preferences.address or (doc.address if doc else '') }}</textarea>
             </label>
         </div>
         <div id="doc-foreign" class="doc-grid" hidden>

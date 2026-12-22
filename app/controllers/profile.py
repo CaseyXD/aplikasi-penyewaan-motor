@@ -13,6 +13,7 @@ from app.auth import (
     SESSION_TTL_SECONDS,
     require_buyer_api,
     require_buyer_page,
+    verify_account_change,
 )
 from app.config import APP_NAME, APP_VERSION, ENVIRONMENT
 from app.database import get_write_connection
@@ -87,6 +88,7 @@ async def update_profile(
 
     with get_write_connection() as conn:
         conn.execute("BEGIN IMMEDIATE")
+        verify_account_change(conn, current_user.id, payload.current_password)
         conflict = conn.execute(
             "SELECT id FROM users WHERE LOWER(email) = LOWER(?) AND id != ?",
             (payload.email, current_user.id),
@@ -105,6 +107,9 @@ async def update_profile(
             (session["sid"], session["exp"]),
         )
         if payload.new_password:
+            conn.execute("""INSERT INTO audit_logs(user_id,action,target_table,target_id,ip_address)
+                            VALUES (?, 'PASSWORD_CHANGED', 'users', ?, ?)""",
+                         (current_user.id, str(current_user.id), client_ip))
             pw_hash = hash_password(payload.new_password)
             conn.execute(
                 """
@@ -163,6 +168,7 @@ async def delete_account(
 
     with get_write_connection() as conn:
         conn.execute("BEGIN IMMEDIATE")
+        verify_account_change(conn, current_user.id, payload.current_password)
         if conn.execute(
             """SELECT 1 FROM bookings WHERE user_id = ?
                AND status IN ('Menunggu', 'Dikonfirmasi', 'Berjalan') LIMIT 1""",

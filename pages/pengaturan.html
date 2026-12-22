@@ -1,0 +1,250 @@
+{% macro row(target, title, hint="") %}
+<a href="#{{ target }}" class="setting-row">
+    <span><span class="setting-label">{{ title }}</span>{% if hint %}<small>{{ hint }}</small>{% endif %}</span>
+    <i aria-hidden="true"></i>
+</a>
+{% endmacro %}
+{% macro toggle(name, title, hint, default=false) %}
+<label class="setting-row">
+    <span><span class="setting-label">{{ title }}</span><small>{{ hint }}</small></span>
+    <input type="checkbox" role="switch" name="{{ name }}" {% if prefs.get(name, default) %}checked{% endif %}>
+</label>
+{% endmacro %}
+<!DOCTYPE html>
+<html lang="id">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Pengaturan Akun | BaliRide</title>
+    <link rel="stylesheet" href="/static/css/customer.css">
+    <link rel="stylesheet" href="/static/css/portal.css">
+    <link rel="stylesheet" href="/static/css/brand.css">
+    <link rel="stylesheet" href="/static/css/settings.css">
+</head>
+<body>
+<header class="topbar-nav">
+    <div class="topbar-inner">
+        <a href="/katalog" class="brand"><span class="brand-mark" aria-hidden="true"></span><strong>BaliRide</strong></a>
+        <nav class="nav-links" aria-label="Navigasi Pembeli">
+            <a href="/katalog" class="nav-link">Katalog Motor</a>
+            <a href="/pemesanan" class="nav-link">Pemesanan Saya</a>
+            <a href="/dokumen" class="nav-link">Dokumen</a>
+        </nav>
+        <div class="doc-tools">
+            <a href="/profil" class="buyer-pill" title="Buka Profil Saya">
+                <span class="buyer-avatar">{{ buyer_username[:2]|upper }}</span>
+                <span class="buyer-meta"><span class="buyer-name">{{ buyer_username }}</span><span class="buyer-role">Profil Saya</span></span>
+            </a>
+            {% include "portal_tools.html" %}
+            <button type="button" id="logout-btn" class="nav-link nav-link-outline">Keluar</button>
+        </div>
+    </div>
+</header>
+<main class="settings">
+    <header class="settings-heading">
+        <a href="/katalog" id="settings-back" aria-label="Kembali">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 12H4m7-7-7 7 7 7"/></svg>
+        </a>
+        <h1 id="settings-title" tabindex="-1">Pengaturan Akun</h1>
+    </header>
+    <div id="settings-result" role="status" hidden></div>
+    <section data-view="home">
+        {% set guide_topic = "settings" %}{% include "guide.html" %}
+        <div class="settings-group">
+            <h2>Akun Saya</h2>
+            {{ row("security", "Keamanan & Akun") }}
+            {{ row("address", "Alamat Saya") }}
+            {{ row("payment", "Kartu / Rekening Bank") }}
+        </div>
+        <div class="settings-group">
+            <h2>Pengaturan</h2>
+            {{ toggle("guides_enabled", "Pesan bantuan", "Tampilkan panduan singkat di setiap halaman.", true) }}
+            {{ row("chat", "Pengaturan Chat") }}
+            {{ row("orders", "Pengaturan Pesanan") }}
+            {{ row("notifications", "Pengaturan Notifikasi") }}
+            {{ row("privacy", "Pengaturan Privasi") }}
+            {{ row("blocked", "Pengguna Diblokir") }}
+            <a href="#language" class="setting-row">
+                <span><span class="setting-label">Bahasa / Language</span><small id="active-language" translate="no">Bahasa Indonesia</small></span>
+                <i aria-hidden="true"></i>
+            </a>
+        </div>
+        <div class="settings-group">
+            <h2>Bantuan</h2>
+            {{ row("help", "Pusat Bantuan") }}
+            {{ row("community", "Peraturan Komunitas") }}
+            {{ row("policy", "Kebijakan") }}
+            {{ row("rating", "Masukan Layanan BaliRide") }}
+            {{ row("about", "Informasi") }}
+        </div>
+    </section>
+    <section data-view="security" hidden>
+        <div class="settings-group">
+            <h2>Keamanan</h2>
+            {{ row("verification", "Metode Verifikasi", "Atur konfirmasi kata sandi untuk perubahan akun.") }}
+            {{ row("activity", "Periksa Aktivitas Akun", "Lihat aktivitas masuk dan perubahan akun dalam 30 hari terakhir.") }}
+            {{ row("logins", "Riwayat Log In", "Lihat perangkat yang pernah masuk ke akun BaliRide Anda.") }}
+        </div>
+    </section>
+    <section data-view="verification" class="settings-group" hidden>
+        <form method="post" data-save="verify_changes">
+            {{ toggle("verify_changes", "Konfirmasi kata sandi", "Minta kata sandi saat menyimpan profil atau menghapus akun.") }}
+            <div class="settings-content">
+                <label for="settings-password">Kata sandi saat ini</label>
+                <input id="settings-password" type="password" name="current_password" autocomplete="current-password" required maxlength="128">
+                <button class="btn-primary">Simpan</button>
+            </div>
+        </form>
+    </section>
+    {% for key in ["activity", "logins"] %}
+    <section data-view="{{ key }}" class="settings-group" hidden>
+        <h2>{{ '30 hari terakhir · WITA' if key == 'activity' else 'Perangkat dan waktu masuk · WITA' }}</h2>
+        <ol class="settings-history"></ol>
+        <button type="button" class="btn-secondary more-history" hidden>Lihat lebih banyak</button>
+    </section>
+    {% endfor %}
+    <section data-view="address" class="settings-group" hidden>
+        <form method="post" class="settings-content" data-save="address">
+            <label for="saved-address">Alamat rumah</label>
+            <p>Alamat ini akan mengisi formulir dokumen KTP. Perubahan tidak memengaruhi dokumen yang sudah diajukan. Kosongkan untuk menghapus alamat tersimpan.</p>
+            <textarea name="address" id="saved-address" minlength="15" maxlength="500" rows="4">{{ prefs.address }}</textarea>
+            <button class="btn-primary">Simpan</button>
+        </form>
+    </section>
+    <section data-view="payment" class="settings-group" hidden>
+        <form class="settings-content" data-save="payment_method">
+            <label for="preferred-payment">Metode pembayaran utama</label>
+            <p>BaliRide hanya menyimpan pilihan metode pembayaran. Nomor kartu dan rekening tidak diperlukan.</p>
+            <select id="preferred-payment" name="payment_method">
+                {% for method in methods %}
+                <option value="{{ method }}" {% if method == prefs.payment_method %}selected{% endif %}>{{ method }}</option>
+                {% endfor %}
+            </select>
+            <button class="btn-primary">Simpan</button>
+        </form>
+    </section>
+    <section data-view="orders" class="settings-group" hidden>
+        <form class="settings-content" data-save="pickup_id">
+            <label for="preferred-pickup">Lokasi pengambilan utama</label>
+            <p>Lokasi ini akan terpilih di formulir sewa. Anda tetap bisa mengubahnya saat memesan.</p>
+            <select id="preferred-pickup" name="pickup_id">
+                <option value="">Tanpa preferensi</option>
+                {% for hub in hubs %}
+                <option value="{{ hub.id }}" {% if hub.id == prefs.pickup_id %}selected{% endif %}>{{ hub.name }} ({{ hub.area }})</option>
+                {% endfor %}
+            </select>
+            <button class="btn-primary">Simpan</button>
+        </form>
+    </section>
+    <section data-view="chat" class="settings-group" hidden>
+        {{ toggle("send_enter", "Kirim dengan Enter", "Jika dimatikan, gunakan tombol Kirim untuk mengirim pesan.", true) }}
+    </section>
+    <section data-view="notifications" class="settings-group" hidden>
+        {{ toggle("show_badges", "Tampilkan jumlah belum dibaca", "Tampilkan angka pada ikon notifikasi dan chat. Pesan tetap masuk saat angka disembunyikan.", true) }}
+    </section>
+    <section data-view="privacy" class="settings-group" hidden>
+        {{ toggle("hide_name", "Sembunyikan nama di navigasi", "Nama Anda tetap terlihat di profil, pesanan, dan percakapan.") }}
+    </section>
+    <section data-view="blocked" class="settings-group" hidden>
+        {{ toggle("block_chat", "Blokir chat dengan admin BaliRide", "Chat hanya tersedia dengan admin. Kedua pihak tidak bisa mengirim pesan baru selama diblokir. Notifikasi sewa tetap masuk.") }}
+    </section>
+    <section data-view="language" class="settings-group" hidden>
+        <h2>Bahasa di peramban ini</h2>
+        <label class="setting-row" translate="no">Bahasa Indonesia<input type="radio" name="language" value="id"></label>
+        <label class="setting-row" translate="no">English<input type="radio" name="language" value="en"></label>
+    </section>
+    <section data-view="help" class="settings-group" hidden>
+        <div class="settings-content">
+            <h2>Bagaimana cara menyewa motor?</h2>
+            <p>Ajukan dokumen dan tunggu persetujuan admin. Pilih motor, jadwal, dan lokasi pengambilan di katalog, lalu ikuti petunjuk pembayaran.</p>
+            <a href="/dokumen">Buka dokumen</a>
+            <h2>Bagaimana cara mengubah pesanan?</h2>
+            <p>Buka Pemesanan Saya dan pilih pesanan. Opsi ubah jadwal atau pembatalan bergantung pada statusnya.</p>
+            <a href="/pemesanan">Pemesanan Saya</a>
+            <button type="button" class="btn-primary" id="help-chat">Hubungi admin</button>
+        </div>
+    </section>
+    <section data-view="community" class="settings-group" hidden>
+        <div class="settings-content">
+            <h2>Berkomunikasi lewat Chat</h2>
+            <p>Gunakan bahasa yang sopan dan sertakan kode booking saat meminta bantuan. Jangan kirim kata sandi atau kode pembayaran melalui chat.</p>
+            <p>Unggah berkas identitas hanya melalui halaman Dokumen.</p>
+        </div>
+    </section>
+    <section data-view="policy" class="settings-group" hidden>
+        <div class="settings-content">
+            <h2>Syarat penyewaan</h2>
+            <p>Dokumen harus disetujui sebelum memesan. Biaya sewa dihitung dari tarif harian dikali jumlah hari sewa.</p>
+            <h2>Penggunaan data</h2>
+            <p>Admin memeriksa dokumen penyewa. BaliRide mencatat aktivitas akun serta jenis peramban dan sistem operasi saat masuk untuk riwayat keamanan.</p>
+        </div>
+    </section>
+    <section data-view="rating" hidden>
+        <form id="feedback-form" method="post">
+            <div class="settings-group" id="survey-questions">
+                <header class="survey-intro">
+                    <h2>Survei pengalaman menggunakan situs</h2>
+                    <p>Pilih satu nilai untuk setiap pertanyaan. Admin akan menerima jawaban beserta nama akun Anda.</p>
+                </header>
+                {% for key, question, low, high in questions %}
+                <fieldset class="survey-question">
+                    <legend><span>{{ loop.index }}.</span> {{ question }}</legend>
+                    <div class="survey-scale">
+                        {% for score in range(1, 6) %}
+                        <label>
+                            <input type="radio" name="{{ key }}" value="{{ score }}" required>
+                            <span>{{ score }}</span>
+                        </label>
+                        {% endfor %}
+                    </div>
+                    <div class="survey-labels"><span>{{ low }}</span><span>{{ high }}</span></div>
+                    {% if key == 'booking' %}
+                    <label class="survey-skip"><input type="radio" name="booking" value="skip"> Belum mencoba</label>
+                    {% endif %}
+                </fieldset>
+                {% endfor %}
+            </div>
+            <div id="feedback-receipt" role="status" tabindex="-1" hidden></div>
+            <div class="settings-group" id="report-option">
+                <label class="setting-row">
+                    <span><span class="setting-label">Tambahkan laporan tertulis</span><small>Opsional. Ceritakan kendala atau saran Anda.</small></span>
+                    <input type="checkbox" id="include-report">
+                </label>
+                <fieldset class="settings-content" id="report-fields" hidden disabled>
+                    <label for="issue-category">Jenis masalah</label>
+                    <select id="issue-category" name="category" required>
+                        <option value="">Pilih jenis masalah</option>
+                        {% for issue in issue_types %}
+                        <option value="{{ issue }}">{{ issue }}</option>
+                        {% endfor %}
+                    </select>
+                    <label for="issue-description">Isi laporan</label>
+                    <textarea id="issue-description" name="description" rows="5" maxlength="2000" required
+                              placeholder="Di halaman mana masalah terjadi? Apa yang Anda coba lakukan?"></textarea>
+                    <div class="survey-labels">
+                        <span>Jangan sertakan kata sandi atau data pembayaran.</span>
+                        <span id="issue-count" translate="no">0/2000</span>
+                    </div>
+                </fieldset>
+            </div>
+            <div class="survey-actions">
+                <button type="submit" class="btn-primary" id="feedback-send">Kirim</button>
+                <button type="button" id="new-survey" class="btn-secondary" hidden>Isi survei baru</button>
+                <button type="button" id="feedback-finish" class="btn-secondary" hidden>Kembali ke pengaturan</button>
+            </div>
+        </form>
+    </section>
+    <section data-view="about" class="settings-group" hidden>
+        <div class="settings-content">
+            <span class="brand-mark" aria-hidden="true"></span>
+            <h2>BaliRide</h2>
+            <p>Sistem Penyewaan Motor Bali</p>
+            <a href="/katalog">Katalog Motor</a>
+        </div>
+    </section>
+</main>
+<script src="/static/js/session_actions.js"></script>
+{% include "portal_panel.html" %}
+<script defer src="/static/js/settings.js"></script>
+</body>
+</html>

@@ -8,10 +8,21 @@ from fastapi import HTTPException, Request, status
 
 from app.database import get_read_connection
 from app.schemas import AuthUserResponse, UserRole
-from app.security import verify_signed_token
+from app.security import verify_password, verify_signed_token
 
 SESSION_COOKIE_NAME = "baliride_session"
 SESSION_TTL_SECONDS = 8 * 60 * 60
+
+
+def verify_account_change(conn, uid: int, password: str | None, *, required: bool = False):
+    """Check the current setting inside the same transaction as the account change."""
+    row = conn.execute("""
+        SELECT u.password_hash, s.verify_changes FROM users u
+        LEFT JOIN buyer_settings s ON s.user_id=u.id WHERE u.id=?
+    """, (uid,)).fetchone()
+    if not row or ((required or row["verify_changes"]) and
+                   not verify_password(password or "", row["password_hash"])):
+        raise HTTPException(403, "Masukkan kata sandi saat ini yang benar.")
 
 
 class AuthRedirectException(Exception):
@@ -109,7 +120,11 @@ def require_admin_page(request: Request) -> AuthUserResponse:
 
 
 def require_buyer_page(request: Request) -> AuthUserResponse:
-    return require_page_role(request, "customer")
+    user = require_page_role(request, "customer")
+    with get_read_connection() as conn:
+        row = conn.execute("SELECT * FROM buyer_settings WHERE user_id=?", (user.id,)).fetchone()
+    request.state.preferences = dict(row) if row else {"user_id": user.id}
+    return user
 
 
 def home_route_for_role(role: UserRole) -> str:

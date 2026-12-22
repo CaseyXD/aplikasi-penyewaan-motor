@@ -1,4 +1,8 @@
-<nav id="ride-dock" {% if desk %}class="admin-dock" aria-label="Menu admin"{% else %}aria-label="Notifikasi dan chat"{% endif %}>
+<nav id="ride-dock" {% if desk %}class="admin-dock" aria-label="Menu admin"{% else %}aria-label="Menu pembeli"
+     data-hide-name="{{ 1 if request.state.preferences.hide_name else 0 }}"
+     data-badges="{{ 1 if request.state.preferences.get('show_badges', True) else 0 }}"
+     data-blocked="{{ 1 if request.state.preferences.block_chat else 0 }}"
+     data-enter="{{ 1 if request.state.preferences.get('send_enter', True) else 0 }}"{% endif %}>
     {% if desk %}
     <a href="/admin/profil" title="Profil admin" aria-label="Profil admin"{% if request.url.path == '/admin/profil' %} aria-current="page"{% endif %}>
         <i data-avatar aria-hidden="true">BR</i><span>Profil</span>
@@ -19,6 +23,16 @@
             <path d="M8 19H6l-3 2V7a4 4 0 0 1 4-4h10a4 4 0 0 1 4 4v8a4 4 0 0 1-4 4zM8 9h8M8 13h5"/>
         </svg><small hidden></small><span>Chat</span>
     </button>
+    {% if not desk %}
+    <a id="ride-settings" href="/pengaturan" title="Pengaturan Akun" aria-label="Pengaturan Akun"
+       {% if request.url.path == '/pengaturan' %}aria-current="page"{% endif %}>
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round" aria-hidden="true">
+            <path d="M10 2h4l.6 2.6 2 .9 2.3-1.4 2.8 2.8-1.4 2.3.9 2 1.8.5v2.6l-2.4.6-.9 1.9 1.2 2-2.8 2.8-2.3-1.4-1.6.7-.5 2.1h-3.4l-.5-2.1-1.6-.7-2.3 1.4-2.8-2.8 1.2-2-.9-1.9-2.4-.6v-2.6l1.8-.5.9-2-1.4-2.3 2.8-2.8 2.3 1.4 2-.9Z" transform="translate(1 .4) scale(.917)"/>
+            <circle cx="12" cy="12" r="3.5"/>
+        </svg>
+        <span>Pengaturan</span>
+    </a>
+    {% endif %}
 </nav>
 <aside id="ride-panel" hidden aria-labelledby="ride-title" data-admin="{{ '1' if desk else '0' }}">
     <header>
@@ -55,6 +69,7 @@
                 <option value="PEMBATALAN">Pembatalan</option>
                 <option value="UBAH_JADWAL">Ubah Jadwal</option>
                 <option value="DOCUMENT">Dokumen</option>
+                <option value="FEEDBACK">Masukan Layanan</option>
             </select>
             <select name="period" aria-label="Periode notifikasi">
                 {% include "period_options.html" %}
@@ -76,6 +91,9 @@
     <div id="ride-room" hidden>
         <div id="ride-about" hidden></div>
         <div id="ride-log" role="log" aria-label="Pesan"></div>
+        {% if not desk %}
+        <a id="ride-blocked" href="/pengaturan#blocked">Chat diblokir. Buka pengaturan untuk mengaktifkannya.</a>
+        {% endif %}
         <form id="ride-send">
             <input id="ride-body" required maxlength="1500" placeholder="Tulis pesan…" aria-label="Tulis pesan" autocomplete="off">
             <button>Kirim</button>

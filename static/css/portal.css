@@ -5,6 +5,9 @@
 .ride-tools { color:#dbe6ef; gap:3px; }
 .ride-tools.desk { color:#334155; }
 .ride-tools #catalog-language { color:inherit; flex-shrink:0; }
+.auth-main { position:relative; }
+.auth-main .brand { margin-bottom:0; }
+.auth-main #catalog-language { position:absolute; top:12px; right:12px; color:#334155; }
 .topbar-nav .ride-tools.desk { color:#dbe6ef; }
 .ride-tools a { color:inherit; text-decoration:none; font-size:14px; font-weight:600; padding:8px; }
 .ride-tools button, #catalog-language, .doc-tools #logout-btn {
@@ -50,6 +53,12 @@ body:has(#ride-dock) { --dock-width:64px; padding-right:var(--dock-width); }
     content:""; position:absolute; left:-7px; width:3px; height:28px; background:#0d9488; border-radius:3px;
 }
 #ride-dock span { display:none; }
+body:has(#ride-dock[data-hide-name="1"]) .topbar-nav .buyer-name { display:none; }
+#ride-dock[data-badges="0"] small { display:none; }
+#ride-blocked, #ride-dock[data-blocked="1"] + #ride-panel #ride-send { display:none; }
+#ride-dock[data-blocked="1"] + #ride-panel #ride-blocked {
+    display:block; padding:16px; color:#0f766e; text-underline-offset:3px;
+}
 body:has(.modal-backdrop:not(.hidden, [hidden])) #ride-dock { visibility:hidden; }
 #ride-dock :is(button,a):focus-visible { outline:2px solid #0d9488; outline-offset:1px; }
 #ride-panel {
@@ -182,19 +191,16 @@ details.doc-card { scroll-margin-top:100px; }
 @media (max-width: 900px) {
     body:has(#ride-dock) { padding-right:0; padding-bottom:calc(72px + env(safe-area-inset-bottom)); }
     #ride-dock {
-        inset:auto 0 0; flex-direction:row; width:100%; gap:8px;
-        padding:6px 12px calc(6px + env(safe-area-inset-bottom)); border:0;
+        inset:auto 0 0; flex-direction:row; width:100%; gap:2px;
+        padding:6px 4px calc(6px + env(safe-area-inset-bottom)); border:0;
         border-top:1px solid #dfe7ee; box-shadow:0 -4px 16px #0f23360a;
     }
-    #ride-dock button { flex:1; gap:9px; height:48px; }
     #ride-dock span { display:inline; }
-    #ride-dock small { position:static; order:1; border:none; }
-    #ride-dock.admin-dock { gap:2px; padding-inline:4px; }
-    #ride-dock.admin-dock :is(button,a) {
+    #ride-dock :is(button,a) {
         flex:1; min-width:0; height:52px; flex-direction:column; gap:3px; font-size:11px;
     }
     #ride-dock.admin-dock [data-avatar] { width:24px; height:24px; }
-    #ride-dock.admin-dock small { position:absolute; top:0; right:calc(50% - 29px); }
+    #ride-dock small { position:absolute; top:0; right:calc(50% - 29px); border:none; }
     #ride-dock button[aria-expanded=true]::before { display:none; }
     body:has(#ride-panel:not([hidden])) { overflow:hidden; }
     #ride-panel {
@@ -205,6 +211,31 @@ details.doc-card { scroll-margin-top:100px; }
     #ride-panel header button, #ride-panel #ride-read { min-width:44px; min-height:44px; }
 }
 @media print { #ride-panel, #ride-dock { display:none; } }
+
+/* In-flow help stays clear of forms and the floating chat controls. */
+#page-guide:not([hidden]) {
+    display:flex; align-items:flex-start; gap:10px; padding:14px 12px 14px 16px;
+    color:#334155; background:#f0fdfa; border:1px solid #99e3d8; border-radius:12px;
+    font-size:0.9rem; line-height:1.5; overflow-wrap:anywhere; text-align:left;
+}
+#page-guide svg { flex:none; color:#0f766e; margin-top:1px; }
+#guide-title { display:block; color:#115e59; font-size:0.96rem; margin-bottom:2px; }
+#page-guide a:not([hidden]) {
+    display:table; color:#0f766e; margin-top:6px; font-weight:650; text-underline-offset:3px;
+}
+#page-guide button {
+    flex:none; margin:-6px -6px -6px auto; width:36px; height:36px; cursor:pointer;
+    color:#115e59; border:0; background:transparent; border-radius:8px; font:24px/1 sans-serif;
+}
+#page-guide button:hover, #page-guide button:focus-visible { background:#ccfbf1; }
+.doc-page #page-guide { margin:14px 0; }
+.auth-main #page-guide svg { display:none; }
+@media (max-width:540px) {
+    #page-guide:not([hidden]) { font-size:0.85rem; padding:12px; gap:6px; }
+    #page-guide svg { display:none; }
+    #page-guide button { width:40px; height:40px; }
+}
+@media print { #page-guide:not([hidden]) { display:none; } }
 
 /* Admin activity and document notifications share one scrolling inbox. */
 #ride-activity {

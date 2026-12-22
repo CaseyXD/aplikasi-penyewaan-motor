@@ -106,6 +106,20 @@ CREATE TABLE IF NOT EXISTS bookings (
     FOREIGN KEY (pickup_location_id) REFERENCES pickup_locations(id) ON UPDATE CASCADE ON DELETE RESTRICT
 );
 
+CREATE TABLE IF NOT EXISTS buyer_settings (
+    user_id INTEGER PRIMARY KEY REFERENCES users(id) ON DELETE CASCADE,
+    guides_enabled INTEGER NOT NULL DEFAULT 1,
+    verify_changes INTEGER NOT NULL DEFAULT 0,
+    address TEXT NOT NULL DEFAULT '',
+    payment_method TEXT NOT NULL DEFAULT 'Transfer Bank - Virtual Account',
+    pickup_id INTEGER REFERENCES pickup_locations(id) ON DELETE SET NULL,
+    send_enter INTEGER NOT NULL DEFAULT 1,
+    show_badges INTEGER NOT NULL DEFAULT 1,
+    hide_name INTEGER NOT NULL DEFAULT 0,
+    block_chat INTEGER NOT NULL DEFAULT 0,
+    rating INTEGER CHECK (rating BETWEEN 1 AND 5)
+);
+
 CREATE TABLE IF NOT EXISTS audit_logs (
     id INTEGER PRIMARY KEY AUTOINCREMENT,
     user_id INTEGER NULL,
@@ -113,6 +127,7 @@ CREATE TABLE IF NOT EXISTS audit_logs (
     target_table TEXT NOT NULL,
     target_id TEXT NOT NULL,
     ip_address TEXT NOT NULL,
+    device TEXT NOT NULL DEFAULT '',
     details TEXT NOT NULL DEFAULT '',
     created_at TEXT NOT NULL DEFAULT (datetime('now')),
     FOREIGN KEY (user_id) REFERENCES users(id) ON UPDATE CASCADE ON DELETE SET NULL
@@ -175,11 +190,27 @@ CREATE TABLE IF NOT EXISTS pickup_points (
     confirmed INTEGER NOT NULL DEFAULT 0
 );
 
+CREATE TABLE IF NOT EXISTS website_feedback (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    customer INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+    search INTEGER NOT NULL CHECK(search BETWEEN 1 AND 5),
+    information INTEGER NOT NULL CHECK(information BETWEEN 1 AND 5),
+    speed INTEGER NOT NULL CHECK(speed BETWEEN 1 AND 5),
+    booking INTEGER CHECK(booking BETWEEN 1 AND 5),
+    overall INTEGER NOT NULL CHECK(overall BETWEEN 1 AND 5),
+    category TEXT,
+    description TEXT,
+    created TEXT NOT NULL DEFAULT (datetime('now')),
+    CHECK ((category IS NULL) = (description IS NULL))
+);
+CREATE INDEX IF NOT EXISTS feedback_owner ON website_feedback(customer);
+
 CREATE TABLE IF NOT EXISTS portal_notices (
     id INTEGER PRIMARY KEY AUTOINCREMENT,
     user_id INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
     message TEXT NOT NULL,
     target TEXT NOT NULL DEFAULT '/pemesanan',
+    feedback_id INTEGER REFERENCES website_feedback(id) ON DELETE CASCADE,
     is_read INTEGER NOT NULL DEFAULT 0,
     created TEXT NOT NULL DEFAULT (datetime('now'))
 );
@@ -229,6 +260,7 @@ CREATE INDEX IF NOT EXISTS idx_bookings_status ON bookings(status);
 CREATE INDEX IF NOT EXISTS idx_bookings_dates ON bookings(start_date, end_date);
 CREATE INDEX IF NOT EXISTS idx_bookings_user ON bookings(user_id);
 CREATE INDEX IF NOT EXISTS idx_audit_created ON audit_logs(created_at);
+CREATE INDEX IF NOT EXISTS idx_audit_owner ON audit_logs(user_id, id DESC);
 CREATE INDEX IF NOT EXISTS idx_admin_notif_read ON admin_notifications(is_read, id DESC);
 CREATE INDEX IF NOT EXISTS idx_change_req_booking ON booking_change_requests(booking_id, request_status);
 """
@@ -238,6 +270,11 @@ def init_db(db_path: Path = DB_PATH) -> None:
     """Create 3NF tables and seed placeholder data if the database is empty."""
     with get_write_connection(db_path) as conn:
         conn.executescript(SCHEMA_SQL)
+        if "feedback_id" not in {r["name"] for r in conn.execute("PRAGMA table_info(portal_notices)")}:
+            conn.execute("ALTER TABLE portal_notices ADD COLUMN feedback_id INTEGER REFERENCES website_feedback(id) ON DELETE CASCADE")
+        conn.execute("CREATE UNIQUE INDEX IF NOT EXISTS notice_feedback ON portal_notices(feedback_id, user_id)")
+        if "device" not in {r["name"] for r in conn.execute("PRAGMA table_info(audit_logs)")}:
+            conn.execute("ALTER TABLE audit_logs ADD COLUMN device TEXT NOT NULL DEFAULT ''")
         if "sender" not in {r["name"] for r in conn.execute("PRAGMA table_info(chat_messages)")}:
             conn.execute("ALTER TABLE chat_messages ADD COLUMN sender INTEGER REFERENCES users(id) ON DELETE SET NULL")
 

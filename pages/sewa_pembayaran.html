@@ -57,6 +57,7 @@
             </div>
         </section>
 
+        {% set guide_topic = "payment" %}{% include "guide.html" %}
         <div id="payment-error" class="alert alert-error hidden" role="alert"></div>
 
         <section class="payment-wait-banner" id="payment-status-banner">
@@ -183,5 +184,6 @@
 
     <script src="/static/js/session_actions.js?v=20261215-1"></script>
     <script src="/static/js/sewa_pembayaran.js?v=20261215-1"></script>
+    {% include "portal_panel.html" %}
 </body>
 </html>

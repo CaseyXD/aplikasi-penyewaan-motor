@@ -19,9 +19,11 @@ from app.controllers.admin_motors import router as admin_motors_router
 from app.controllers.auth import router as auth_router
 from app.controllers.bookings import router as bookings_router
 from app.controllers.catalog import router as catalog_router
+from app.controllers.feedback import router as feedback_router
 from app.controllers.identity import router as identity_router
 from app.controllers.portal import router as portal_router
 from app.controllers.profile import router as profile_router
+from app.controllers.settings import router as settings_router
 from app.schema import init_db
 from app.security import RateLimitMiddleware, SecurityHeadersMiddleware
 
@@ -60,6 +62,8 @@ app.include_router(admin_motors_router)
 app.include_router(catalog_router)
 app.include_router(bookings_router)
 app.include_router(profile_router)
+app.include_router(settings_router)
+app.include_router(feedback_router)
 app.include_router(portal_router)
 app.include_router(identity_router)
 

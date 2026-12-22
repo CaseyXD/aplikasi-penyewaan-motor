@@ -105,7 +105,7 @@ class SecurityHeadersMiddleware(BaseHTTPMiddleware):
             request.url.path.startswith("/api/")
             or request.url.path.startswith("/admin")
             or request.url.path.startswith("/static/")
-            or request.url.path in ("/login", "/dokumen", "/katalog", "/pemesanan", "/")
+            or request.url.path in ("/login", "/dokumen", "/katalog", "/pemesanan", "/pengaturan", "/")
         ):
             response.headers["Cache-Control"] = "no-store, no-cache, must-revalidate, max-age=0"
             response.headers["Pragma"] = "no-cache"

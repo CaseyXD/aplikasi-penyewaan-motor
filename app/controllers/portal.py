@@ -51,8 +51,11 @@ def admin_inbox(conn, uid, category, state, period, page):
     # IDs are local to each source. Keep them separate even when the numbers match.
     query = """
         FROM (
-            SELECT id, 'notice' AS source, 'DOCUMENT' AS kind, NULL AS booking_code,
-                   'Dokumen' AS title, message, target, created, is_read
+            SELECT id, 'notice' AS source,
+                   CASE WHEN feedback_id IS NULL THEN 'DOCUMENT' ELSE 'FEEDBACK' END AS kind,
+                   NULL AS booking_code,
+                   CASE WHEN feedback_id IS NULL THEN 'Dokumen' ELSE 'Masukan Layanan' END AS title,
+                   message, target, created, is_read
             FROM portal_notices WHERE user_id=?
             UNION ALL
             SELECT id, 'activity', event_type, booking_code, title, message,
@@ -82,7 +85,7 @@ def admin_inbox(conn, uid, category, state, period, page):
 @router.get("/api/v1/portal")
 def inbox(customer: int | None = None, chat: bool = False, before: int | None = None,
           alerts: bool = False, page: int = Query(1, ge=1),
-          category: Literal["all", "DOCUMENT", "PESANAN_BARU", "PEMBATALAN", "UBAH_JADWAL"] = "all",
+          category: Literal["all", "DOCUMENT", "FEEDBACK", "PESANAN_BARU", "PEMBATALAN", "UBAH_JADWAL"] = "all",
           state: Literal["all", "read", "unread"] = "all",
           period: Literal["all", "24h", "7d", "30d", "365d"] = "all",
           user=Depends(member)):
@@ -157,6 +160,8 @@ def send_chat(payload: ChatPost, user=Depends(member)):
         raise HTTPException(400, "Pilih percakapan dan tulis pesan.")
     with get_write_connection() as conn:
         conn.execute("BEGIN IMMEDIATE")
+        if conn.execute("SELECT 1 FROM buyer_settings WHERE user_id=? AND block_chat=1", (owner,)).fetchone():
+            raise HTTPException(403, "Chat dinonaktifkan oleh pembeli.")
         if user.role == "admin" and not conn.execute(
             "SELECT 1 FROM chat_messages WHERE customer=?", (owner,)
         ).fetchone():
@@ -276,6 +281,7 @@ def photo(file: UploadFile | None, *, avatar: bool = False) -> bytes:
 
 @router.post("/api/v1/documents")
 def submit_documents(
+    request: Request,
     kind: Literal["local", "foreign"] = Form(...),
     licence: Literal["SIM C", "Internasional"] = Form(...),
     address: str = Form("", max_length=500),
@@ -295,6 +301,9 @@ def submit_documents(
                      (customer,kind,licence,address,identity_photo,licence_photo,passport,boarding)
                      VALUES (?,?,?,?,?,?,?,?)""",
                      (user.id, kind, licence, address.strip() if local else "", *photos))
+        conn.execute("""INSERT INTO audit_logs(user_id,action,target_table,target_id,ip_address)
+                        VALUES (?, 'DOCUMENT_SUBMITTED', 'rental_documents', ?, ?)""",
+                     (user.id, str(user.id), request.client.host if request.client else "unknown"))
         conn.execute("""INSERT INTO portal_notices(user_id,message,target)
                         SELECT id, ?, '/admin/dokumen' FROM users WHERE role='admin' AND is_active=1""",
                      (f"Dokumen {user.full_name} siap diperiksa.",))

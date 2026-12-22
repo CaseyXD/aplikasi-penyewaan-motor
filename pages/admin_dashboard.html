@@ -11,41 +11,7 @@
 </head>
 <body>
     <div class="app-shell">
-        <aside class="sidebar">
-            <div class="brand">
-                <span class="brand-mark" aria-hidden="true"></span>
-                <div>
-                    <div class="brand-title">BaliRide</div>
-                    <div class="brand-sub">Panel Pengelola Rental</div>
-                </div>
-            </div>
-
-            <nav class="nav-menu" aria-label="Navigasi Admin">
-                <div class="nav-section-label">Menu Utama</div>
-                <a href="/admin/dashboard" class="nav-item{% if not orders_page %} active{% endif %}">
-                    <span>Dashboard</span>
-                </a>
-
-                <div class="nav-section-label">Operasional Admin</div>
-                <a href="/admin/armada" class="nav-item">
-                    <span>Data Armada Motor</span>
-                </a>
-                <a href="/admin/pesanan" class="nav-item{% if orders_page %} active{% endif %}">Daftar Pesanan</a>
-
-                <div class="nav-section-label">Sistem</div>
-                <a href="/docs" target="_blank" rel="noopener noreferrer" class="nav-item">
-                    <span>Dokumentasi API</span>
-                </a>
-                <button type="button" id="logout-btn" class="nav-item nav-logout">
-                    <span>Keluar (Logout)</span>
-                </button>
-            </nav>
-
-            <div class="sidebar-footer">
-                <a class="gantt-pill desk-profile" href="/admin/profil"><span data-avatar>BR</span>{{ admin_name }}</a>
-                <div class="version-text">Admin • {{ admin_email }}</div>
-            </div>
-        </aside>
+        {% include "admin_sidebar.html" %}
 
         <main class="main-content">
             <header class="topbar">

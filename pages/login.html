@@ -6,6 +6,7 @@
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>Masuk — {{ app_name }}</title>
     <link rel="stylesheet" href="/static/css/auth.css?v=20261215-1">
+    <link rel="stylesheet" href="/static/css/portal.css">
     <link rel="stylesheet" href="/static/css/brand.css">
 </head>
 
@@ -29,6 +30,7 @@
         </aside> -->
 
         <section class="auth-main">
+            {% include "language.html" %}
 
             <div class="brand">
                 <span class="brand-mark" aria-hidden="true"></span>
@@ -37,12 +39,11 @@
             </div>
 
             <div class="tab-row" role="tablist">
-                <button type="button" id="tab-login" class="tab-btn active" role="tab" aria-selected="true">Masuk
-                    (Login)</button>
-                <button type="button" id="tab-register" class="tab-btn" role="tab" aria-selected="false">Daftar Pembeli
-                    Baru</button>
+                <button type="button" id="tab-login" class="tab-btn active" role="tab" aria-selected="true">Masuk (Login)</button>
+                <button type="button" id="tab-register" class="tab-btn" role="tab" aria-selected="false">Daftar Pembeli Baru</button>
             </div>
 
+            {% set guide_topic = "login" %}{% include "guide.html" %}
             <div id="auth-alert" class="alert hidden" role="alert"></div>
 
             <form id="login-form" class="auth-form" novalidate>

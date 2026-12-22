@@ -7,6 +7,8 @@
         email: document.getElementById("profile-email"),
         phone: document.getElementById("profile-phone"),
         password: document.getElementById("profile-password"),
+        currentPassword: document.getElementById("profile-current-password"),
+        deletePassword: document.getElementById("delete-current-password"),
         saveBtn: document.getElementById("save-profile-btn"),
         feedback: document.getElementById("profile-feedback"),
         navAvatar: document.getElementById("nav-avatar"),
@@ -57,6 +59,7 @@
             email: el.email.value.trim(),
             phone: el.phone.value.trim(),
             new_password: el.password.value ? el.password.value : null,
+            current_password: el.currentPassword?.value,
         };
 
         try {
@@ -74,6 +77,7 @@
             }
             syncIdentityUI(body);
             el.password.value = "";
+            if (el.currentPassword) el.currentPassword.value = "";
             setAlert(el.feedback, "success", "Profil berhasil diperbarui dan tersimpan di database.");
         } catch (err) {
             setAlert(el.feedback, "error", err.message);
@@ -85,6 +89,7 @@
     el.toggleDeleteBtn.addEventListener("click", () => {
         setAlert(el.deleteFeedback, "info", "");
         el.deleteConfirmInput.value = "";
+        if (el.deletePassword) el.deletePassword.value = "";
         el.deletePanel.classList.toggle("hidden");
     });
 
@@ -109,7 +114,7 @@
                     "Content-Type": "application/json",
                     Accept: "application/json",
                 },
-                body: JSON.stringify({ confirmation: "HAPUS" }),
+                body: JSON.stringify({ confirmation: "HAPUS", current_password: el.deletePassword?.value }),
             });
             const body = await res.json();
             if (!res.ok) {

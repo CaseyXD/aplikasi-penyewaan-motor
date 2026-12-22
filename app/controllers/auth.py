@@ -30,6 +30,21 @@ templates = Jinja2Templates(directory=str(BASE_DIR / "pages"))
 router = APIRouter(tags=["Autentikasi & Hak Akses (F-07)"])
 
 
+def _device(request: Request) -> str:
+    """Store a coarse browser/platform label, never the full user agent."""
+    ua = request.headers.get("user-agent", "").lower()
+    browser = next((name for token, name in (
+        ("edg", "Edge"), ("opr/", "Opera"), ("samsungbrowser", "Samsung Internet"),
+        ("firefox", "Firefox"), ("fxios", "Firefox"), ("crios", "Chrome"),
+        ("chrome", "Chrome"), ("safari", "Safari"),
+    ) if token in ua), "")
+    platform = next((name for token, name in (
+        ("android", "Android"), ("iphone", "iPhone"), ("ipad", "iPad"),
+        ("windows", "Windows"), ("macintosh", "macOS"), ("cros", "ChromeOS"), ("linux", "Linux"),
+    ) if token in ua), "")
+    return " · ".join(filter(None, (browser, platform)))
+
+
 def _set_session_cookie(response: Response, user: AuthUserResponse) -> None:
     token = create_signed_token(
         {"uid": user.id, "role": user.role},
@@ -89,16 +104,19 @@ async def login(
         if row is None or not verify_password(payload.password, row["password_hash"]):
             conn.execute(
                 """
-                INSERT INTO audit_logs (user_id, action, target_table, target_id, ip_address, details)
-                VALUES (?, 'LOGIN_FAILED', 'users', ?, ?, ?)
+                INSERT INTO audit_logs (user_id, action, target_table, target_id, ip_address, details, device)
+                VALUES (?, 'LOGIN_FAILED', 'users', ?, ?, ?, ?)
                 """,
                 (
                     int(row["id"]) if row is not None else None,
                     str(row["id"]) if row is not None else "0",
                     client_ip,
                     f"Percobaan login gagal untuk email {payload.email}.",
+                    _device(request),
                 ),
             )
+            # Persist this attempt even though authentication raises an HTTP error.
+            conn.commit()
             raise HTTPException(
                 status_code=status.HTTP_401_UNAUTHORIZED,
                 detail="Email atau kata sandi salah.",
@@ -120,10 +138,10 @@ async def login(
 
         conn.execute(
             """
-            INSERT INTO audit_logs (user_id, action, target_table, target_id, ip_address, details)
-            VALUES (?, 'LOGIN_SUCCESS', 'users', ?, ?, ?)
+            INSERT INTO audit_logs (user_id, action, target_table, target_id, ip_address, details, device)
+            VALUES (?, 'LOGIN_SUCCESS', 'users', ?, ?, ?, ?)
             """,
-            (user.id, str(user.id), client_ip, f"Login berhasil sebagai {user.role}."),
+            (user.id, str(user.id), client_ip, f"Login berhasil sebagai {user.role}.", _device(request)),
         )
 
     _set_session_cookie(response, user)
@@ -171,10 +189,10 @@ async def register_buyer(
 
         conn.execute(
             """
-            INSERT INTO audit_logs (user_id, action, target_table, target_id, ip_address, details)
-            VALUES (?, 'REGISTER_BUYER', 'users', ?, ?, ?)
+            INSERT INTO audit_logs (user_id, action, target_table, target_id, ip_address, details, device)
+            VALUES (?, 'REGISTER_BUYER', 'users', ?, ?, ?, ?)
             """,
-            (user_id, str(user_id), client_ip, f"Registrasi pembeli baru ({payload.email})."),
+            (user_id, str(user_id), client_ip, f"Registrasi pembeli baru ({payload.email}).", _device(request)),
         )
 
     user = AuthUserResponse(

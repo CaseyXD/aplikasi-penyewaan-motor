@@ -167,6 +167,8 @@
                 throw new Error((body.error && body.error.message) || "Pesanan tidak ditemukan.");
             }
             renderBooking(body);
+            root.dataset.guide = body.status === "Dibatalkan" ? "cancelled"
+                : body.payment_status === "Lunas" ? "paid" : "payment";
         } catch (err) {
             el.error.textContent = err.message;
             el.error.classList.remove("hidden");

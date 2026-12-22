@@ -1,0 +1,16 @@
+{% set prefs_guide = request.state.preferences | default({}) %}
+<aside id="page-guide" data-topic="{{ guide_topic }}" aria-labelledby="guide-title" hidden
+       data-owner="{{ prefs_guide.user_id or '' }}" data-enabled="{{ 1 if prefs_guide.get('guides_enabled', True) else 0 }}">
+    <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor"
+         stroke-width="1.8" stroke-linecap="round" aria-hidden="true">
+        <circle cx="12" cy="12" r="9"></circle>
+        <path d="M12 11v5M12 7.5v.1"></path>
+    </svg>
+    <div aria-live="polite" translate="no">
+        <strong id="guide-title"></strong>
+        <span id="guide-text"></span>
+        <a hidden{% if guide_topic == "checkout" %} target="_blank" rel="noopener"{% endif %}></a>
+    </div>
+    <button type="button" aria-label="Tutup panduan" title="Tutup panduan">&times;</button>
+</aside>
+<script defer src="/static/js/guide.js"></script>

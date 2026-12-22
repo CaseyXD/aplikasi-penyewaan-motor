@@ -82,6 +82,7 @@
         el.heading.textContent = q ? 'Pencarian untuk "' + q + '"' : "Katalog & Pencarian Armada Motor";
         el.bcLabel.textContent = q ? q : "Katalog Motor";
         el.resultsCount.textContent = data.total + " unit ditemukan (" + data.available_count + " tersedia)";
+        el.grid.closest("main").dataset.guide = data.items.length ? "catalog" : "noResults";
 
         if (!data.items.length) {
             const empty = document.createElement("div");

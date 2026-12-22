@@ -39,6 +39,10 @@ def upload_avatar(request: Request, image: UploadFile = File(...), share: bool =
     jpeg = photo(image, avatar=True)
     with get_write_connection() as conn:
         version = avatars.save_photo(conn, user.id, jpeg, share)
+        if user.role == "customer":
+            conn.execute("""INSERT INTO audit_logs(user_id,action,target_table,target_id,ip_address)
+                            VALUES (?, 'AVATAR_UPDATED', 'profile_photos', ?, ?)""",
+                         (user.id, str(user.id), request.client.host if request.client else "unknown"))
         if share:
             try:
                 avatars.publish_demo(user.email, jpeg)
@@ -48,10 +52,14 @@ def upload_avatar(request: Request, image: UploadFile = File(...), share: bool =
 
 
 @router.delete("/api/v1/avatars")
-def remove_avatar(user=Depends(member)):
+def remove_avatar(request: Request, user=Depends(member)):
     with get_write_connection() as conn:
         # Keep a local override so a previously shared image stays hidden on restart.
         avatars.save_photo(conn, user.id, b"", False)
+        if user.role == "customer":
+            conn.execute("""INSERT INTO audit_logs(user_id,action,target_table,target_id,ip_address)
+                            VALUES (?, 'AVATAR_REMOVED', 'profile_photos', ?, ?)""",
+                         (user.id, str(user.id), request.client.host if request.client else "unknown"))
     return {"removed": True}
 
 

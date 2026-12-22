@@ -65,8 +65,9 @@
     const pickupMap = new Map();
     let activeBookedRanges = [];
     let defaultMotorId = 0;
-    let selectedMethod = PAYMENT_METHODS[0].method;
-    let selectedChannel = PAYMENT_METHODS[0].channels[0];
+    const preferred = PAYMENT_METHODS.find(group => group.method === el.form.dataset.payment) || PAYMENT_METHODS[0];
+    let selectedMethod = preferred.method;
+    let selectedChannel = preferred.channels[0];
 
     function setAlert(target, type, message) {
         target.classList.remove("hidden", "alert-error", "alert-success", "alert-info", "alert-warn");
@@ -318,6 +319,7 @@
                 opt.textContent = loc.name + " (" + loc.area + ")";
                 el.pickupSelect.appendChild(opt);
             });
+            if (pickupMap.has(Number(el.form.dataset.pickup))) el.pickupSelect.value = el.form.dataset.pickup;
             updateHeaderSummary();
         }
     }
