@@ -1,13 +1,14 @@
-<p>Periksa nama, foto, masa berlaku izin mengemudi, dan kelengkapan data penyewa.</p>
+<p>Cocokkan wajah penyewa dengan foto pada kartu yang dipegangnya. Tolak jika foto hanya menampilkan kartu, wajah tertutup, atau data kartu tidak terbaca. Periksa juga nama, masa berlaku izin mengemudi, dan kelengkapan dokumen.</p>
 {% for doc in docs %}
 <details class="doc-card" id="doc-{{ doc.id }}">
     <summary><span translate="no">{{ doc.full_name }} · #{{ doc.id }}</span> · <span>{{ doc.status }}</span></summary>
     <p>{{ 'KTP Indonesia' if doc.kind == 'local' else 'ID luar negeri' }} · {{ doc.licence }} · {{ doc.submitted }} UTC</p>
     {% if doc.address %}<p>Alamat rumah — <span translate="no">{{ doc.address }}</span></p>{% endif %}
     <div class="doc-grid">
-        {% for key, label in [('identity_photo','KTP / ID'),('licence_photo','SIM'),('passport','Paspor'),('boarding','Boarding pass')] %}
+        {% set identity_label = 'Foto diri memegang KTP' if doc.kind == 'local' else 'Foto diri memegang ID luar negeri' %}
+        {% for key, label in [('identity_photo',identity_label),('licence_photo','SIM'),('passport','Paspor'),('boarding','Boarding pass')] %}
         {% if doc.kind == 'foreign' or loop.index <= 2 %}
-        <button type="button" class="review-photo">{{ label }} ⤢
+        <button type="button" class="review-photo"><span>{{ label }}</span> ⤢
             <img loading="lazy" alt="{{ label }}" data-src="/api/v1/admin/documents/{{ doc.id }}/{{ key }}">
         </button>
         {% endif %}

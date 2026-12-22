@@ -1,0 +1,24 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="800" height="600" viewBox="0 0 320 240">
+  <rect width="320" height="240" fill="#edf7f6"/>
+  <path d="M18 48V18H48M272 18H302V48M18 192V222H48M272 222H302V192" fill="none" stroke="#66afa6" stroke-width="4" stroke-linecap="round"/>
+  <path d="M32 240Q35 179 90 169L130 169Q185 178 190 240" fill="#10766f"/>
+  <path d="M90 141V171Q110 198 130 171V141" fill="#d99868"/>
+  <g fill="#f1b789">
+    <ellipse cx="65" cy="105" rx="9" ry="14"/>
+    <ellipse cx="155" cy="105" rx="9" ry="14"/>
+    <rect x="64" y="38" width="92" height="122" rx="46"/>
+  </g>
+  <g fill="#20394b">
+    <path d="M64 97Q39 30 103 26Q126 24 139 38Q173 40 156 97L142 64Q107 79 78 68Z"/>
+    <circle cx="92" cy="100" r="4"/><circle cx="128" cy="100" r="4"/>
+  </g>
+  <path d="M98 127Q110 137 122 127" fill="none" stroke="#884e3c" stroke-width="4" stroke-linecap="round"/>
+  <path d="M215 240L222 172L210 153L274 140L254 178L260 240" fill="#f1b789"/>
+  <rect x="177" y="90" width="110" height="70" rx="7" fill="white" stroke="#10766f" stroke-width="3"/>
+  <circle cx="200" cy="115" r="10" fill="#50778c"/>
+  <path d="M186 141Q188 116 214 131L215 141Z" fill="#50778c"/>
+  <text x="223" y="119" font-family="sans-serif" font-size="16" font-weight="bold" fill="#10766f">DEMO</text>
+  <path d="M225 129H273M225 139H255" fill="none" stroke="#96b5c2" stroke-width="4" stroke-linecap="round"/>
+  <path d="M230 171L219 155M270 157L280 148" fill="none" stroke="#f1b789" stroke-width="13" stroke-linecap="round"/>
+  <path d="M212 205H262L267 240H205Z" fill="#10766f"/>
+</svg>

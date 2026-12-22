@@ -90,7 +90,10 @@ def test_private_documents_and_manual_review():
     url = "/api/v1/documents"
     with TestClient(app) as client:
         login(client, "buyer")
-        assert client.get("/dokumen").status_code == 200
+        upload = client.get("/dokumen")
+        assert upload.status_code == 200
+        assert "Foto diri memegang KTP" in upload.text
+        assert "Foto kartu saja akan ditolak" in upload.text
         assert client.get("/admin/dokumen").status_code == 403
         panel = "/api/v1/admin/documents/review-panel"
         assert client.get(panel).status_code == 403
@@ -104,6 +107,7 @@ def test_private_documents_and_manual_review():
         fields.update(kind="foreign", licence="Internasional")
         assert client.post(url, data=fields, files=files).status_code == 422
         assert client.post(url, data=fields, files=dict(files, passport=photo, boarding=photo)).status_code == 200
+        assert "Foto diri memegang ID luar negeri" in client.get("/dokumen").text
         with get_read_connection() as conn:
             doc = conn.execute("SELECT id,address FROM rental_documents").fetchone()
             assert not doc["address"]
@@ -120,6 +124,7 @@ def test_private_documents_and_manual_review():
         assert client.get("/admin/dokumen").url.path == "/admin/dashboard"
         assert client.get("/api/v1/portal").json()["pending_documents"] == 1
         review_html = client.get(panel).text
+        assert "Foto diri memegang ID luar negeri" in review_html
         assert item + "/passport" in review_html and item + "/boarding" in review_html
         assert "<html" not in review_html
         assert client.get(item + "/passport").content.startswith(b"\xff\xd8")
@@ -135,6 +140,7 @@ def test_private_documents_and_manual_review():
         with get_read_connection() as conn:
             new_id = conn.execute("SELECT id FROM rental_documents").fetchone()[0]
         login(client, "admin")
+        assert "Foto diri memegang KTP" in client.get(panel).text
         reviewed = client.post(f"/api/v1/admin/documents/{new_id}", json={"status": "Valid"})
         assert reviewed.status_code == 200
         assert client.get("/api/v1/portal").json()["pending_documents"] == 0

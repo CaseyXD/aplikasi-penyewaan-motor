@@ -65,12 +65,12 @@
             href: "/dokumen",
         },
         local: {
-            id: ["Ajukan verifikasi untuk menyewa", "Pilih jenis ID dan izin mengemudi. Unggah foto KTP dan SIM, isi alamat rumah, lalu pilih Ajukan validasi. Hasilnya akan muncul di Notifikasi."],
-            en: ["Get verified to rent", "Choose your ID and licence types. Upload photos of your Indonesian ID and licence, enter your home address and select Submit for review. Check Notifications for the result."],
+            id: ["Ajukan verifikasi untuk menyewa", "Unggah foto diri sambil memegang KTP dan foto SIM secara terpisah. Isi alamat rumah, lalu pilih Ajukan validasi. Cek hasilnya di Notifikasi."],
+            en: ["Get verified to rent", "Upload a photo of yourself holding your Indonesian ID (KTP) and a separate photo of your driving licence. Enter your home address and select Submit for review. Check Notifications for the result."],
         },
         foreign: {
-            id: ["Lengkapi dokumen luar negeri", "Unggah foto ID, izin mengemudi, paspor, dan boarding pass. Kirim semua berkas sekaligus, lalu cek hasilnya di Notifikasi."],
-            en: ["Using a foreign ID", "Upload photos of your ID, driving licence, passport and boarding pass. Submit them together, then check Notifications for the result."],
+            id: ["Lengkapi dokumen luar negeri", "Unggah foto diri sambil memegang ID luar negeri. Sertakan foto izin mengemudi, paspor, dan boarding pass di kolom masing-masing. Cek hasilnya di Notifikasi."],
+            en: ["Using a foreign ID", "Upload a photo of yourself holding your foreign ID. Add separate photos of your driving licence, passport and boarding pass. Check Notifications for the result."],
         },
         review: {
             id: ["Tunggu hasil verifikasi", "Cek Notifikasi untuk hasil pemeriksaan. Anda tidak perlu mengirim ulang selama dokumen diperiksa. Jika ada pertanyaan, hubungi admin lewat Chat."],

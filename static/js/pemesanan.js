@@ -138,13 +138,26 @@
 
         const thumb = document.createElement("div");
         thumb.className = "order-thumb";
-        thumb.textContent = b.plate_number;
+        if (b.motor_cover_image) {
+            const img = document.createElement("img");
+            img.alt = b.motor_name;
+            img.loading = "lazy";
+            img.onerror = () => { thumb.textContent = "Belum ada foto"; };
+            img.src = b.motor_cover_image;
+            thumb.appendChild(img);
+        } else {
+            thumb.textContent = "Belum ada foto";
+        }
 
         const details = document.createElement("div");
         details.className = "order-item-details";
         const title = document.createElement("div");
         title.className = "order-item-title";
         title.textContent = b.motor_name;
+        const plate = document.createElement("span");
+        plate.className = "order-item-plate";
+        plate.textContent = b.plate_number;
+        title.appendChild(plate);
         const meta = document.createElement("div");
         meta.className = "order-item-meta";
         meta.textContent =

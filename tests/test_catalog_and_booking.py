@@ -241,11 +241,17 @@ def test_booking_create_notify_and_cancel_unconfirmed(verified_buyer):
 
             from app.controllers.bookings import _generate_booking_code
             with get_write_connection() as conn:
+                # Simulate a cancellation recorded before the fleet had photos.
+                conn.execute("""UPDATE audit_logs SET details = json_set(details, '$.motor_cover_image', NULL)
+                                WHERE action = 'CANCEL_AND_DELETE_BOOKING' AND details LIKE ?""",
+                             (f"%{created_code}%",))
                 conn.execute("""INSERT INTO audit_logs(action, target_table, target_id, ip_address, details)
                                 VALUES ('CANCEL_AND_DELETE_BOOKING', 'bookings', '1', 'test', 'Pembatalan lama')""")
                 assert _generate_booking_code(conn) != created_code
             history = client.get("/api/v1/bookings").json()["items"]
-            assert any(b["booking_code"] == created_code for b in history)
+            archived = next(b for b in history if b["booking_code"] == created_code)
+            assert archived["motor_cover_image"] == created["motor_cover_image"]
+            assert client.get(archived["motor_cover_image"]).status_code == 200
 
             # Verify admin receives both PESANAN_BARU and PEMBATALAN alerts
             _login_admin(client)

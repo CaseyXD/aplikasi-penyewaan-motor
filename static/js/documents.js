@@ -1,11 +1,21 @@
 "use strict";
 (() => {
     const upload = document.getElementById("doc-upload");
+    const example = document.getElementById("identity-example");
     if (upload) {
         const fields = upload.elements;
+        const preview = document.getElementById("identity-preview");
+        function showPreview() {
+            const file = fields.identity_photo.files[0];
+            if (preview.src) URL.revokeObjectURL(preview.src);
+            preview.removeAttribute("src");
+            preview.hidden = !file || file.size > 5242880;
+            example.hidden = !preview.hidden;
+            if (!preview.hidden) preview.src = URL.createObjectURL(file);
+        }
         function adapt() {
             const local = fields.kind.value === "local";
-            document.getElementById("identity-label").textContent = local ? "Foto KTP" : "Foto ID luar negeri";
+            document.getElementById("identity-label").textContent = local ? "Foto diri memegang KTP" : "Foto diri memegang ID luar negeri";
             document.getElementById("licence-label").textContent =
                 fields.licence.value === "SIM C" ? "Foto SIM C" : "Foto SIM internasional";
             for (const id of ["doc-local", "doc-foreign"]) {
@@ -17,12 +27,26 @@
                 });
             }
         }
-        fields.kind.onchange = fields.licence.onchange = adapt;
+        fields.identity_photo.onchange = showPreview;
+        fields.kind.onchange = () => {
+            fields.identity_photo.value = "";
+            showPreview();
+            adapt();
+        };
+        fields.licence.onchange = adapt;
         adapt();
     }
     async function debugDocuments(kind) {
         const body = new FormData();
-        const files = {identity_photo: "ktp.webp", licence_photo: "sim-c.webp"};
+        // Reuse the pose illustration without accepting SVG uploads from customers.
+        await example.decode();
+        const canvas = document.createElement("canvas");
+        canvas.width = example.naturalWidth;
+        canvas.height = example.naturalHeight;
+        canvas.getContext("2d").drawImage(example, 0, 0);
+        const photo = await new Promise(resolve => canvas.toBlob(resolve, "image/png"));
+        body.set("identity_photo", photo, "holding-id.png");
+        const files = {licence_photo: "sim-c.webp"};
         body.set("kind", kind);
         body.set("licence", kind === "local" ? "SIM C" : "Internasional");
         if (kind === "local") {

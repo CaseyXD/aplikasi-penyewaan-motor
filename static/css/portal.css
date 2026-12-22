@@ -123,6 +123,15 @@ time .chat-verified { width:14px; height:14px; margin:0 4px 0 0; }
 .doc-form label { display:grid; gap:8px; font-weight:600; font-size:14px; min-width:0; }
 .doc-form input::file-selector-button { border:0; padding:7px; color:#0f766e; background:#eaf5f4; margin-right:8px; cursor:pointer; }
 .doc-form button[type=submit] { margin-top:18px; }
+.identity-upload { display:grid; grid-template-columns:minmax(0,1fr) 30%; gap:18px; align-items:center; margin:16px 0; }
+.identity-upload p { line-height:1.5; margin:6px 0 12px; }
+.identity-upload img { width:100%; max-height:220px; object-fit:contain; border-radius:12px; background:#edf7f6; }
+.doc-form #doc-local { margin-top:18px; }
+@media (max-width:600px) {
+    .identity-upload { grid-template-columns:minmax(0,1fr); gap:10px; }
+    .identity-upload img { max-height:150px; }
+    .identity-upload #identity-preview { max-height:320px; }
+}
 .ride-doc-link { display:block; color:#0f766e; font-size:12px; margin-top:6px; }
 details.doc-card { scroll-margin-top:100px; }
 .doc-card summary { cursor:pointer; font-weight:600; overflow-wrap:anywhere; }

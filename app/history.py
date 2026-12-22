@@ -21,8 +21,17 @@ def load_cancelled_booking_history(
 
     rows = conn.execute(
         """
-        SELECT details
-        FROM audit_logs
+        SELECT a.details,
+               CASE WHEN json_valid(a.details) THEN
+                   COALESCE(NULLIF(json_extract(a.details, '$.motor_cover_image'), ''), (
+                       SELECT mi.image_url
+                       FROM motor_images mi
+                       WHERE mi.motor_id = json_extract(a.details, '$.motor_id')
+                       ORDER BY mi.sort_order, mi.id
+                       LIMIT 1
+                   ))
+               END AS motor_cover_image
+        FROM audit_logs a
         WHERE action = 'CANCEL_AND_DELETE_BOOKING'
           AND (? IS NULL OR user_id = ?)
         ORDER BY id DESC
@@ -49,6 +58,8 @@ def load_cancelled_booking_history(
             if search_q not in haystack:
                 continue
 
+        # Older cancellations may predate the first photo upload for this motor.
+        item["motor_cover_image"] = row["motor_cover_image"]
         items.append(item)
         if limit is not None and len(items) >= limit:
             break

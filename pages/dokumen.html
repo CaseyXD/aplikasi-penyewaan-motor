@@ -41,8 +41,8 @@
                 {% if doc %}
                 <button type="button" data-reset="/api/v1/documents/{{ doc.id }}/debug-reset">Debug reset</button>
                 {% endif %}
-                <button type="button" data-kind="local" title="Kirim simulasi KTP, SIM C, dan alamat">Debug lokal</button>
-                <button type="button" data-kind="foreign" title="Kirim simulasi ID, SIM, paspor, dan boarding pass">Debug asing</button>
+                <button type="button" data-kind="local" title="Kirim simulasi foto diri memegang KTP, SIM C, dan alamat">Debug lokal</button>
+                <button type="button" data-kind="foreign" title="Kirim simulasi foto diri memegang ID luar negeri, SIM, paspor, dan boarding pass">Debug asing</button>
             </div>
         </div>
         <div class="doc-grid">
@@ -60,10 +60,16 @@
             </label>
         </div>
         <p>Gunakan foto JPG, PNG atau WebP maksimal 5 MB per foto. Untuk pengujian, gunakan dokumen simulasi.</p>
-        <div class="doc-grid">
-            <label><span id="identity-label">Foto KTP</span><input type="file" name="identity_photo" accept="image/jpeg,image/png,image/webp" required></label>
-            <label><span id="licence-label">Foto SIM C</span><input type="file" name="licence_photo" accept="image/jpeg,image/png,image/webp" required></label>
+        <div class="identity-upload">
+            <div>
+                <label for="identity-photo" id="identity-label">{{ 'Foto diri memegang ID luar negeri' if doc and doc.kind == 'foreign' else 'Foto diri memegang KTP' }}</label>
+                <p id="identity-hint">Pegang kartu di samping wajah dengan bagian depan menghadap kamera. Pastikan seluruh wajah dan kartu terlihat jelas dalam satu foto, termasuk tulisan pada kartu. Foto kartu saja akan ditolak.</p>
+                <input id="identity-photo" type="file" name="identity_photo" aria-describedby="identity-hint" accept="image/jpeg,image/png,image/webp" required>
+            </div>
+            <img id="identity-example" src="/static/debug-documents/holding-id.svg" alt="Contoh posisi kartu di samping wajah">
+            <img id="identity-preview" alt="Pratinjau foto diri dengan kartu identitas" hidden>
         </div>
+        <label><span id="licence-label">Foto SIM C</span><input type="file" name="licence_photo" accept="image/jpeg,image/png,image/webp" required></label>
         <div id="doc-local">
             <label>Alamat rumah lengkap untuk penagihan
                 <textarea name="address" rows="3" minlength="15" maxlength="500" placeholder="Jalan, nomor rumah, desa/kelurahan, kecamatan, kota, provinsi dan kode pos">{{ request.state.preferences.address or (doc.address if doc else '') }}</textarea>
