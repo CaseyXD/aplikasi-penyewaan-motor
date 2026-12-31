@@ -4,15 +4,19 @@ from __future__ import annotations
 
 import json
 import hashlib
+import os
 from pathlib import Path
 
 from app.config import (
     DB_PATH,
+    DEMO_MODE,
+    SECRET_KEY,
     DEFAULT_BUYER_EMAIL,
     DEFAULT_BUYER_PHONE,
     DEFAULT_BUYER_USERNAME,
 )
 from app.database import get_write_connection
+from app.schemas import LoginRequest
 from app.security import hash_password
 
 SCHEMA_SQL = """
@@ -27,6 +31,7 @@ CREATE TABLE IF NOT EXISTS users (
     email TEXT NOT NULL UNIQUE,
     phone TEXT NOT NULL,
     password_hash TEXT NOT NULL,
+    session_version INTEGER NOT NULL DEFAULT 0,
     role TEXT NOT NULL CHECK (role IN ('admin', 'customer')),
     is_active INTEGER NOT NULL DEFAULT 1 CHECK (is_active IN (0, 1)),
     created_at TEXT NOT NULL DEFAULT (datetime('now')),
@@ -266,10 +271,29 @@ CREATE INDEX IF NOT EXISTS idx_change_req_booking ON booking_change_requests(boo
 """
 
 
+def _create_admin(conn):
+    try:
+        admin = LoginRequest(email=os.getenv("ADMIN_EMAIL", ""), password=os.getenv("ADMIN_PASSWORD", ""))
+    except ValueError:
+        raise RuntimeError("Isi ADMIN_EMAIL dan ADMIN_PASSWORD untuk inisialisasi database.") from None
+    password = admin.password
+    if (len(password.strip()) < 16 or len(set(password)) < 8 or password == SECRET_KEY
+            or password in DEMO_PASSWORDS):
+        raise RuntimeError("Gunakan ADMIN_PASSWORD unik sepanjang 16–128 karakter.")
+    conn.execute("""INSERT INTO users (full_name, email, phone, password_hash, role)
+                    VALUES ('Admin BaliRide', ?, '', ?, 'admin')""",
+                 (admin.email, hash_password(password)))
+
+
+DEMO_PASSWORDS = ("AdminBali2026!", "PembeliBali2026!", "Wisatawan2026!")
+
+
 def init_db(db_path: Path = DB_PATH) -> None:
     """Create 3NF tables and seed placeholder data if the database is empty."""
     with get_write_connection(db_path) as conn:
         conn.executescript(SCHEMA_SQL)
+        if "session_version" not in {r["name"] for r in conn.execute("PRAGMA table_info(users)")}:
+            conn.execute("ALTER TABLE users ADD COLUMN session_version INTEGER NOT NULL DEFAULT 0")
         if "feedback_id" not in {r["name"] for r in conn.execute("PRAGMA table_info(portal_notices)")}:
             conn.execute("ALTER TABLE portal_notices ADD COLUMN feedback_id INTEGER REFERENCES website_feedback(id) ON DELETE CASCADE")
         conn.execute("CREATE UNIQUE INDEX IF NOT EXISTS notice_feedback ON portal_notices(feedback_id, user_id)")
@@ -299,47 +323,61 @@ def init_db(db_path: Path = DB_PATH) -> None:
         ensure_english_description(conn)
         _migrate_bookings_payment_columns(conn)
 
-        buyer_exists = conn.execute(
-            "SELECT 1 FROM users WHERE LOWER(email) = LOWER(?)",
-            (DEFAULT_BUYER_EMAIL,),
-        ).fetchone()
-        if buyer_exists is None:
-            conn.execute(
+        # Never open a legacy demo database on a public server, or seed a live one in development.
+        conn.execute("CREATE TABLE IF NOT EXISTS deployment (id INTEGER PRIMARY KEY CHECK(id=1), mode TEXT NOT NULL)")
+        mode = "development" if DEMO_MODE else "production"
+        previous = conn.execute("SELECT mode FROM deployment").fetchone()
+        has_users = conn.execute("SELECT 1 FROM users LIMIT 1").fetchone()
+        if (previous and previous["mode"] != mode) or (not previous and has_users and not DEMO_MODE):
+            raise RuntimeError("Database berbeda lingkungan. Pilih DB_PATH baru untuk hosting.")
+        conn.execute("INSERT OR IGNORE INTO deployment VALUES (1, ?)", (mode,))
+        if not DEMO_MODE:
+            if has_users:
+                return
+            _create_admin(conn)
+        else:
+            admin_password, buyer_password, customer_password = DEMO_PASSWORDS
+            buyer_exists = conn.execute(
+                "SELECT 1 FROM users WHERE LOWER(email) = LOWER(?)",
+                (DEFAULT_BUYER_EMAIL,),
+            ).fetchone()
+            if buyer_exists is None:
+                conn.execute(
+                    """
+                    INSERT INTO users (full_name, email, phone, password_hash, role, is_active)
+                    VALUES (?, ?, ?, ?, 'customer', 1)
+                    """,
+                    (
+                        DEFAULT_BUYER_USERNAME,
+                        DEFAULT_BUYER_EMAIL,
+                        DEFAULT_BUYER_PHONE,
+                        hash_password(buyer_password),
+                    ),
+                )
+
+            existing_users = conn.execute("SELECT COUNT(*) AS cnt FROM users").fetchone()["cnt"]
+            if existing_users > 1:
+                _seed_extended_fleet(conn)
+                _seed_initial_notifications_if_empty(conn)
+                _seed_portal(conn)
+                return
+
+            admin_hash = hash_password(admin_password)
+            customer_hash = hash_password(customer_password)
+
+            conn.executemany(
                 """
                 INSERT INTO users (full_name, email, phone, password_hash, role, is_active)
-                VALUES (?, ?, ?, ?, 'customer', 1)
+                VALUES (?, ?, ?, ?, ?, ?)
                 """,
-                (
-                    DEFAULT_BUYER_USERNAME,
-                    DEFAULT_BUYER_EMAIL,
-                    DEFAULT_BUYER_PHONE,
-                    hash_password("PembeliBali2026!"),
-                ),
+                [
+                    ("Krishna Kanhaiya (Pengelola)", "admin@baliride.id", "081234567890", admin_hash, "admin", 1),
+                    ("Made Wijaya", "made.wijaya@example.com", "081987654321", customer_hash, "customer", 1),
+                    ("Sarah Jenkins", "sarah.j@example.com", "081223344556", customer_hash, "customer", 1),
+                    ("Putu Mahendra", "putu.mahendra@example.com", "081334455667", customer_hash, "customer", 1),
+                    ("Lukas Weber", "lukas.weber@example.com", "081556677889", customer_hash, "customer", 1),
+                ],
             )
-
-        existing_users = conn.execute("SELECT COUNT(*) AS cnt FROM users").fetchone()["cnt"]
-        if existing_users > 1:
-            _seed_extended_fleet(conn)
-            _seed_initial_notifications_if_empty(conn)
-            _seed_portal(conn)
-            return
-
-        admin_hash = hash_password("AdminBali2026!")
-        customer_hash = hash_password("Wisatawan2026!")
-
-        conn.executemany(
-            """
-            INSERT INTO users (full_name, email, phone, password_hash, role, is_active)
-            VALUES (?, ?, ?, ?, ?, ?)
-            """,
-            [
-                ("Krishna Kanhaiya (Pengelola)", "admin@baliride.id", "081234567890", admin_hash, "admin", 1),
-                ("Made Wijaya", "made.wijaya@example.com", "081987654321", customer_hash, "customer", 1),
-                ("Sarah Jenkins", "sarah.j@example.com", "081223344556", customer_hash, "customer", 1),
-                ("Putu Mahendra", "putu.mahendra@example.com", "081334455667", customer_hash, "customer", 1),
-                ("Lukas Weber", "lukas.weber@example.com", "081556677889", customer_hash, "customer", 1),
-            ],
-        )
 
         conn.executemany(
             "INSERT INTO motor_categories (name, description) VALUES (?, ?)",
@@ -384,34 +422,37 @@ def init_db(db_path: Path = DB_PATH) -> None:
             ],
         )
 
-        conn.executemany(
-            """
-            INSERT INTO bookings (
-                booking_code, user_id, motor_id, pickup_location_id,
-                start_date, end_date, duration_days, daily_rate_snapshot,
-                total_cost, status, notes
+        if not DEMO_MODE:
+            conn.execute("UPDATE motors SET status='Tersedia' WHERE status='Disewa'")
+        else:
+            conn.executemany(
+                """
+                INSERT INTO bookings (
+                    booking_code, user_id, motor_id, pickup_location_id,
+                    start_date, end_date, duration_days, daily_rate_snapshot,
+                    total_cost, status, notes
+                )
+                VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+                """,
+                [
+                    ("BR-20261201-001", 2, 1, 1, "2026-12-01", "2026-12-04", 3, 110000, 330000, "Berjalan", "Pengambilan di terminal kedatangan domestik."),
+                    ("BR-20261201-002", 3, 3, 3, "2026-12-01", "2026-12-05", 4, 145000, 580000, "Berjalan", "Tambah phone holder dan 2 jas hujan."),
+                    ("BR-20261201-003", 4, 2, 2, "2026-12-02", "2026-12-04", 2, 85000, 170000, "Menunggu", "Menunggu verifikasi KTP/SIM C."),
+                    ("BR-20261201-004", 5, 5, 4, "2026-12-03", "2026-12-06", 3, 220000, 660000, "Dikonfirmasi", "Antar ke penginapan area Ubud Center."),
+                    ("BR-20261128-005", 2, 4, 1, "2026-11-28", "2026-11-30", 2, 250000, 500000, "Selesai", "Unit kembali tepat waktu dalam kondisi baik."),
+                    ("BR-20261129-006", 3, 7, 4, "2026-11-29", "2026-12-01", 2, 175000, 350000, "Dibatalkan", "Pelanggan mengubah jadwal penerbangan."),
+                    ("BR-20261201-007", 4, 8, 2, "2026-12-01", "2026-12-03", 2, 75000, 150000, "Berjalan", "Sewa harian area Kuta."),
+                    ("BR-20261202-008", 5, 4, 3, "2026-12-04", "2026-12-07", 3, 250000, 750000, "Menunggu", "Permintaan helm ukuran L dan M."),
+                ],
             )
-            VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
-            """,
-            [
-                ("BR-20261201-001", 2, 1, 1, "2026-12-01", "2026-12-04", 3, 110000, 330000, "Berjalan", "Pengambilan di terminal kedatangan domestik."),
-                ("BR-20261201-002", 3, 3, 3, "2026-12-01", "2026-12-05", 4, 145000, 580000, "Berjalan", "Tambah phone holder dan 2 jas hujan."),
-                ("BR-20261201-003", 4, 2, 2, "2026-12-02", "2026-12-04", 2, 85000, 170000, "Menunggu", "Menunggu verifikasi KTP/SIM C."),
-                ("BR-20261201-004", 5, 5, 4, "2026-12-03", "2026-12-06", 3, 220000, 660000, "Dikonfirmasi", "Antar ke penginapan area Ubud Center."),
-                ("BR-20261128-005", 2, 4, 1, "2026-11-28", "2026-11-30", 2, 250000, 500000, "Selesai", "Unit kembali tepat waktu dalam kondisi baik."),
-                ("BR-20261129-006", 3, 7, 4, "2026-11-29", "2026-12-01", 2, 175000, 350000, "Dibatalkan", "Pelanggan mengubah jadwal penerbangan."),
-                ("BR-20261201-007", 4, 8, 2, "2026-12-01", "2026-12-03", 2, 75000, 150000, "Berjalan", "Sewa harian area Kuta."),
-                ("BR-20261202-008", 5, 4, 3, "2026-12-04", "2026-12-07", 3, 250000, 750000, "Menunggu", "Permintaan helm ukuran L dan M."),
-            ],
-        )
 
-        conn.execute(
-            """
-            INSERT INTO audit_logs (user_id, action, target_table, target_id, ip_address, details)
-            VALUES (?, ?, ?, ?, ?, ?)
-            """,
-            (1, "INIT_DATABASE", "system", "0", "127.0.0.1", "Inisialisasi skema 3NF dan data placeholder awal."),
-        )
+            conn.execute(
+                """
+                INSERT INTO audit_logs (user_id, action, target_table, target_id, ip_address, details)
+                VALUES (?, ?, ?, ?, ?, ?)
+                """,
+                (1, "INIT_DATABASE", "system", "0", "127.0.0.1", "Inisialisasi skema 3NF dan data placeholder awal."),
+            )
         _seed_extended_fleet(conn)
         _seed_initial_notifications_if_empty(conn)
         _seed_portal(conn)
@@ -420,7 +461,8 @@ def init_db(db_path: Path = DB_PATH) -> None:
 def _seed_portal(conn):
     from app.avatars import import_shared_photos
 
-    import_shared_photos(conn)
+    if DEMO_MODE:
+        import_shared_photos(conn)
     # Approximate demo areas only. Admin pins take precedence on subsequent starts.
     conn.executemany(
         """INSERT OR IGNORE INTO pickup_points(location_id,latitude,longitude)

@@ -10,11 +10,11 @@ from fastapi.templating import Jinja2Templates
 
 from app.auth import (
     SESSION_COOKIE_NAME,
-    SESSION_TTL_SECONDS,
     get_current_user_optional,
     home_route_for_role,
+    set_session_cookie,
 )
-from app.config import APP_NAME, APP_VERSION, ENVIRONMENT
+from app.config import APP_NAME, APP_VERSION
 from app.database import get_write_connection
 from app.schemas import (
     AuthLoginResponse,
@@ -22,7 +22,7 @@ from app.schemas import (
     LoginRequest,
     RegisterBuyerRequest,
 )
-from app.security import create_signed_token, hash_password, verify_password, verify_signed_token
+from app.security import hash_password, verify_password, verify_signed_token
 
 BASE_DIR = Path(__file__).resolve().parent.parent.parent
 templates = Jinja2Templates(directory=str(BASE_DIR / "pages"))
@@ -43,22 +43,6 @@ def _device(request: Request) -> str:
         ("windows", "Windows"), ("macintosh", "macOS"), ("cros", "ChromeOS"), ("linux", "Linux"),
     ) if token in ua), "")
     return " · ".join(filter(None, (browser, platform)))
-
-
-def _set_session_cookie(response: Response, user: AuthUserResponse) -> None:
-    token = create_signed_token(
-        {"uid": user.id, "role": user.role},
-        ttl_seconds=SESSION_TTL_SECONDS,
-    )
-    response.set_cookie(
-        key=SESSION_COOKIE_NAME,
-        value=token,
-        max_age=SESSION_TTL_SECONDS,
-        httponly=True,
-        samesite="lax",
-        secure=(ENVIRONMENT == "production"),
-        path="/",
-    )
 
 
 @router.get("/login", response_class=HTMLResponse, include_in_schema=False)
@@ -94,7 +78,7 @@ async def login(
     with get_write_connection() as conn:
         row = conn.execute(
             """
-            SELECT id, full_name, email, phone, password_hash, role, is_active
+            SELECT id, full_name, email, phone, password_hash, role, is_active, session_version
             FROM users
             WHERE LOWER(email) = LOWER(?)
             """,
@@ -144,7 +128,7 @@ async def login(
             (user.id, str(user.id), client_ip, f"Login berhasil sebagai {user.role}.", _device(request)),
         )
 
-    _set_session_cookie(response, user)
+    set_session_cookie(response, user, row["session_version"])
     return AuthLoginResponse(
         message="Login berhasil.",
         redirect_to=home_route_for_role(user.role),
@@ -168,6 +152,7 @@ async def register_buyer(
     pw_hash = hash_password(payload.password)
 
     with get_write_connection() as conn:
+        conn.execute("BEGIN IMMEDIATE")
         exists = conn.execute(
             "SELECT 1 FROM users WHERE LOWER(email) = LOWER(?)",
             (payload.email,),
@@ -202,7 +187,7 @@ async def register_buyer(
         phone=payload.phone,
         role="customer",
     )
-    _set_session_cookie(response, user)
+    set_session_cookie(response, user, 0)
     return AuthLoginResponse(
         message="Pendaftaran akun pembeli berhasil.",
         redirect_to="/katalog",

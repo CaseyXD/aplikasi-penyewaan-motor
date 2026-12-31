@@ -90,10 +90,11 @@
                                 <label for="profile-password">Password Baru</label>
                                 <input type="password" id="profile-password" minlength="8" maxlength="128" placeholder="Kosongkan jika tidak ingin mengubah">
                             </div>
-                            {% if request.state.preferences.verify_changes %}
+                            {% if not demo_mode or request.state.preferences.verify_changes %}
                             <div class="profile-row">
                                 <label for="profile-current-password">Kata sandi saat ini</label>
-                                <input type="password" id="profile-current-password" autocomplete="current-password" required>
+                                <input type="password" id="profile-current-password" autocomplete="current-password" {% if request.state.preferences.verify_changes %}required{% endif %}>
+                                {% if not request.state.preferences.verify_changes %}<small>Wajib saat mengganti email atau kata sandi.</small>{% endif %}
                             </div>
                             {% endif %}
                             <div class="profile-row">
@@ -129,7 +130,7 @@
                                 <label for="delete-confirm-input">Ketik <strong>HAPUS</strong> untuk mengonfirmasi penghapusan akun permanen</label>
                                 <input type="text" id="delete-confirm-input" placeholder="HAPUS" required>
                             </div>
-                            {% if request.state.preferences.verify_changes %}
+                            {% if not demo_mode or request.state.preferences.verify_changes %}
                             <div class="field-group">
                                 <label for="delete-current-password">Kata sandi saat ini</label>
                                 <input type="password" id="delete-current-password" autocomplete="current-password" required>

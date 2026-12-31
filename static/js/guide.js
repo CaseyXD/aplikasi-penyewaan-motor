@@ -86,8 +86,8 @@
             href: "/katalog",
         },
         payment: {
-            id: ["Periksa rincian pembayaran", "Cocokkan total dan metode pembayaran dengan ringkasan pesanan. Ikuti langkah pembayaran di bawah. Tombol Debug hanya untuk simulasi."],
-            en: ["Check your payment details", "Check the total and payment method against the booking summary. Follow the steps below. The Debug button only simulates payment."],
+            id: ["Periksa rincian pembayaran", "Cocokkan total dan metode pembayaran dengan ringkasan pesanan. Ikuti langkah pembayaran di bawah."],
+            en: ["Check your payment details", "Check the total and payment method against the booking summary. Follow the steps below."],
         },
         paid: {
             id: ["Pembayaran sudah tercatat", "Tidak perlu membayar lagi. Buka ringkasan akhir untuk melihat lokasi pengambilan dan menyimpan bukti sewa.", "Lihat ringkasan"],

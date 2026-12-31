@@ -1,4 +1,4 @@
-"""Only explicitly shared demo portraits travel with the Git checkout."""
+"""Optional local demo portraits are kept outside version control."""
 import hashlib
 import os
 from pathlib import Path

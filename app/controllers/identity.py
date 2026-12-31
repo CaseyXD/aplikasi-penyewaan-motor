@@ -6,7 +6,8 @@ from pydantic import BaseModel, ConfigDict, Field
 
 from app import avatars
 from app.auth import require_admin_api, require_admin_page
-from app.controllers.portal import member, pages, photo
+from app.controllers.portal import member, pages
+from app.images import photo
 from app.database import get_read_connection, get_write_connection
 
 router = APIRouter(tags=["Profil dan peta"])
@@ -35,7 +36,7 @@ def avatar(uid: int, user=Depends(member)):
 def upload_avatar(request: Request, image: UploadFile = File(...), share: bool = Form(False),
                   user=Depends(member)):
     if share and not avatars.can_share(request, user):
-        raise HTTPException(403, "Hanya akun demo di komputer lokal dapat menyiapkan foto untuk Git.")
+        raise HTTPException(403, "Hanya akun demo di komputer lokal dapat menyimpan salinan foto demo.")
     jpeg = photo(image, avatar=True)
     with get_write_connection() as conn:
         version = avatars.save_photo(conn, user.id, jpeg, share)

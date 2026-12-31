@@ -4,6 +4,7 @@ from __future__ import annotations
 
 from contextlib import asynccontextmanager
 from pathlib import Path
+from urllib.parse import urlsplit
 
 import uvicorn
 from fastapi import FastAPI, HTTPException, Request
@@ -11,9 +12,10 @@ from fastapi.exceptions import RequestValidationError
 from fastapi.responses import JSONResponse, RedirectResponse, Response
 from fastapi.staticfiles import StaticFiles
 from fastapi.templating import Jinja2Templates
+from starlette.middleware.trustedhost import TrustedHostMiddleware
 
 from app.auth import AuthRedirectException, ForbiddenPageException, home_route_for_role
-from app.config import APP_NAME, APP_VERSION, HOST, PORT
+from app.config import APP_NAME, APP_ORIGIN, APP_VERSION, DEMO_MODE, HOST, PORT, validate_server_config
 from app.controllers.admin_dashboard import router as admin_dashboard_router
 from app.controllers.admin_motors import router as admin_motors_router
 from app.controllers.auth import router as auth_router
@@ -27,6 +29,8 @@ from app.controllers.settings import router as settings_router
 from app.schema import init_db
 from app.security import RateLimitMiddleware, SecurityHeadersMiddleware
 
+validate_server_config()
+
 BASE_DIR = Path(__file__).resolve().parent
 pages = Jinja2Templates(directory=str(BASE_DIR / "pages"))
 
@@ -39,6 +43,9 @@ async def lifespan(_app: FastAPI):
 
 
 app = FastAPI(
+    docs_url="/docs" if DEMO_MODE else None,
+    redoc_url="/redoc" if DEMO_MODE else None,
+    openapi_url="/openapi.json" if DEMO_MODE else None,
     title=APP_NAME,
     version=APP_VERSION,
     description=(
@@ -49,11 +56,25 @@ app = FastAPI(
 )
 
 # Security middlewares (headers + sliding-window rate limit)
-app.add_middleware(SecurityHeadersMiddleware)
 app.add_middleware(RateLimitMiddleware)
+app.add_middleware(SecurityHeadersMiddleware)
 
-# Static files (CSS & JS only — database folder is never mounted!)
-app.mount("/static", StaticFiles(directory=str(BASE_DIR / "static")), name="static")
+allowed_hosts = (["localhost", "127.0.0.1", "testserver"] if DEMO_MODE
+                 else [urlsplit(APP_ORIGIN).hostname, "127.0.0.1"])
+app.add_middleware(TrustedHostMiddleware, allowed_hosts=allowed_hosts, www_redirect=False)
+
+
+class PublicAssets(StaticFiles):
+    async def get_response(self, path, scope):
+        asset = Path(path)
+        if (any(part.startswith(".") for part in asset.parts)
+                or asset.suffix.lower() not in {".css", ".js", ".png", ".jpg", ".jpeg", ".webp", ".svg", ".woff2"}
+                or (not DEMO_MODE and "debug-documents" in asset.parts and asset.name != "holding-id.svg")):
+            raise HTTPException(404, "Berkas tidak ditemukan.")
+        return await super().get_response(path, scope)
+
+
+app.mount("/static", PublicAssets(directory=str(BASE_DIR / "static")), name="static")
 
 # Controllers (proses & endpoint per halaman)
 app.include_router(auth_router)

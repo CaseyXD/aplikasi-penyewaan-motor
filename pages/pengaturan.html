@@ -88,7 +88,7 @@
     </section>
     <section data-view="verification" class="settings-group" hidden>
         <form method="post" data-save="verify_changes">
-            {{ toggle("verify_changes", "Konfirmasi kata sandi", "Minta kata sandi saat menyimpan profil atau menghapus akun.") }}
+            {{ toggle("verify_changes", "Konfirmasi kata sandi", "Minta kata sandi saat menyimpan profil atau menghapus akun." if demo_mode else "Minta kata sandi untuk semua perubahan profil. Mengganti email, mengganti kata sandi, dan menghapus akun selalu memerlukan kata sandi.") }}
             <div class="settings-content">
                 <label for="settings-password">Kata sandi saat ini</label>
                 <input id="settings-password" type="password" name="current_password" autocomplete="current-password" required maxlength="128">

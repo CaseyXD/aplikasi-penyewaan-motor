@@ -2,7 +2,7 @@
 __pycache__/
 *.py[cod]
 *$py.class
-.venv/
+.venv*/
 venv/
 .pytest_cache/
 
@@ -10,16 +10,20 @@ venv/
 .env
 .env.*
 !.env.example
+*.pem
+*.key
+*.pfx
+*.p12
 
 # Local SQLite Database
-database/*.db
-database/*.db-wal
-database/*.db-shm
-database/*.db-journal
-database/archives/
+database/
+*.db
+*.db-*
+*.sqlite*
+*.bak
+static/uploads/
+app/demo_photos/
 
 # Logs
 logs/
 *.log
-
-.venv/

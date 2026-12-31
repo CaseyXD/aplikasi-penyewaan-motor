@@ -37,6 +37,7 @@
     <form class="doc-card doc-form" id="doc-upload" enctype="multipart/form-data" method="post" action="/api/v1/documents">
         <div class="doc-line">
             <h2>Identitas penyewa</h2>
+            {% if demo_mode %}
             <div class="doc-tools">
                 {% if doc %}
                 <button type="button" data-reset="/api/v1/documents/{{ doc.id }}/debug-reset">Debug reset</button>
@@ -44,6 +45,7 @@
                 <button type="button" data-kind="local" title="Kirim simulasi foto diri memegang KTP, SIM C, dan alamat">Debug lokal</button>
                 <button type="button" data-kind="foreign" title="Kirim simulasi foto diri memegang ID luar negeri, SIM, paspor, dan boarding pass">Debug asing</button>
             </div>
+            {% endif %}
         </div>
         <div class="doc-grid">
             <label>Jenis ID
@@ -59,29 +61,51 @@
                 </select>
             </label>
         </div>
-        <p>Gunakan foto JPG, PNG atau WebP maksimal 5 MB per foto. Untuk pengujian, gunakan dokumen simulasi.</p>
+        <p>Gunakan foto JPG, PNG atau WebP maksimal 5 MB per foto.</p>
         <div class="identity-upload">
             <div>
                 <label for="identity-photo" id="identity-label">{{ 'Foto diri memegang ID luar negeri' if doc and doc.kind == 'foreign' else 'Foto diri memegang KTP' }}</label>
                 <p id="identity-hint">Pegang kartu di samping wajah dengan bagian depan menghadap kamera. Pastikan seluruh wajah dan kartu terlihat jelas dalam satu foto, termasuk tulisan pada kartu. Foto kartu saja akan ditolak.</p>
+                <button type="button" class="camera-open" data-photo="identity_photo">Buka kamera</button>
                 <input id="identity-photo" type="file" name="identity_photo" aria-describedby="identity-hint" accept="image/jpeg,image/png,image/webp" required>
             </div>
             <img id="identity-example" src="/static/debug-documents/holding-id.svg" alt="Contoh posisi kartu di samping wajah">
             <img id="identity-preview" alt="Pratinjau foto diri dengan kartu identitas" hidden>
         </div>
-        <label><span id="licence-label">Foto SIM C</span><input type="file" name="licence_photo" accept="image/jpeg,image/png,image/webp" required></label>
+        <div>
+            <label id="licence-label" for="licence-photo">Foto SIM C</label>
+            <button type="button" class="camera-open" data-photo="licence_photo">Buka kamera</button>
+            <input id="licence-photo" type="file" name="licence_photo" accept="image/jpeg,image/png,image/webp" required>
+            <img class="doc-preview" id="licence_photo-preview" alt="Pratinjau SIM" hidden>
+        </div>
         <div id="doc-local">
             <label>Alamat rumah lengkap untuk penagihan
                 <textarea name="address" rows="3" minlength="15" maxlength="500" placeholder="Jalan, nomor rumah, desa/kelurahan, kecamatan, kota, provinsi dan kode pos">{{ request.state.preferences.address or (doc.address if doc else '') }}</textarea>
             </label>
         </div>
         <div id="doc-foreign" class="doc-grid" hidden>
-            <label>Foto paspor<input type="file" name="passport" accept="image/jpeg,image/png,image/webp"></label>
-            <label>Foto boarding pass<input type="file" name="boarding" accept="image/jpeg,image/png,image/webp"></label>
+            {% for field, label in [('passport', 'Foto paspor'), ('boarding', 'Foto boarding pass')] %}
+            <div>
+                <label for="{{ field }}">{{ label }}</label>
+                <button type="button" class="camera-open" data-photo="{{ field }}">Buka kamera</button>
+                <input id="{{ field }}" type="file" name="{{ field }}" accept="image/jpeg,image/png,image/webp">
+                <img class="doc-preview" id="{{ field }}-preview" alt="Pratinjau {{ label }}" hidden>
+            </div>
+            {% endfor %}
         </div>
         <p role="alert" hidden></p>
         <button class="btn-primary" type="submit">{{ 'Kirim ulang' if doc else 'Ajukan validasi' }}</button>
     </form>
+    <dialog id="camera-dialog" aria-labelledby="camera-title">
+        <h2 id="camera-title"></h2>
+        <video id="camera-video" autoplay muted playsinline></video>
+        <p id="camera-status" role="status"></p>
+        <div class="camera-tools">
+            <button type="button" class="btn-primary" id="camera-snap" disabled>Ambil foto</button>
+            <button type="button" id="camera-switch" disabled>Ganti kamera</button>
+            <button type="button" id="camera-close">Tutup</button>
+        </div>
+    </dialog>
 </main>
 <script src="/static/js/session_actions.js"></script>
 <script src="/static/js/documents.js"></script>

@@ -13,9 +13,12 @@ from collections import defaultdict, deque
 from typing import Any
 
 from fastapi import Request, Response
+from fastapi.responses import JSONResponse
 from starlette.middleware.base import BaseHTTPMiddleware
 
 from app.config import (
+    APP_ORIGIN,
+    DEMO_MODE,
     RATE_LIMIT_MAX_REQUESTS,
     RATE_LIMIT_WINDOW_SECONDS,
     SECRET_KEY,
@@ -79,15 +82,34 @@ class SecurityHeadersMiddleware(BaseHTTPMiddleware):
     """Attach strict HTTP security headers to every response."""
 
     async def dispatch(self, request: Request, call_next) -> Response:
+        path = request.scope["path"]
+        if request.method not in {"GET", "HEAD", "OPTIONS"}:
+            # Use a configured public origin behind reverse proxies. Never trust forwarded host headers.
+            origin = request.headers.get("origin")
+            expected = str(request.base_url).rstrip("/") if DEMO_MODE else APP_ORIGIN
+            if ((origin is not None and origin != expected) or (not DEMO_MODE and not origin)
+                    or request.headers.get("sec-fetch-site") in {"cross-site", "same-site"}):
+                return JSONResponse({"error": {"message": "Asal permintaan tidak diizinkan."}}, 403)
+            limit = {
+                "/api/v1/documents": 21,
+                "/api/v1/avatars": 6,
+            }.get(path, 46 if path.startswith("/api/v1/admin/motors") else 1)
+            length = request.headers.get("content-length", "0")
+            if (not length.isdecimal() or len(length) > 10 or int(length) > limit * 1024 * 1024
+                    or "transfer-encoding" in request.headers):
+                return JSONResponse({"error": {"message": "Ukuran permintaan tidak valid."}}, 413)
+
         response: Response = await call_next(request)
         # Allow Swagger UI (/docs, /redoc) to load its own assets while locking down app pages
-        if request.url.path in ("/docs", "/redoc", "/openapi.json"):
+        if DEMO_MODE and request.url.path in ("/docs", "/redoc", "/openapi.json"):
             response.headers["X-Content-Type-Options"] = "nosniff"
             response.headers["X-Frame-Options"] = "DENY"
             return response
 
         response.headers["Content-Security-Policy"] = (
             "default-src 'self'; "
+            "object-src 'none'; "
+            "media-src 'self' blob:; "
             "script-src 'self'; "
             "style-src 'self' 'unsafe-inline'; "
             "img-src 'self' data: blob: https://tile.openstreetmap.org; "
@@ -100,15 +122,12 @@ class SecurityHeadersMiddleware(BaseHTTPMiddleware):
         response.headers["X-Content-Type-Options"] = "nosniff"
         response.headers["X-Frame-Options"] = "DENY"
         response.headers["Referrer-Policy"] = "strict-origin-when-cross-origin"
-        response.headers["Permissions-Policy"] = "geolocation=(), microphone=(), camera=()"
-        if (
-            request.url.path.startswith("/api/")
-            or request.url.path.startswith("/admin")
-            or request.url.path.startswith("/static/")
-            or request.url.path in ("/login", "/dokumen", "/katalog", "/pemesanan", "/pengaturan", "/")
-        ):
-            response.headers["Cache-Control"] = "no-store, no-cache, must-revalidate, max-age=0"
-            response.headers["Pragma"] = "no-cache"
+        camera = "(self)" if path == "/dokumen" else "()"
+        response.headers["Permissions-Policy"] = f"geolocation=(), microphone=(), camera={camera}"
+        response.headers["Cache-Control"] = "no-store, no-cache, must-revalidate, max-age=0"
+        response.headers["Pragma"] = "no-cache"
+        if not DEMO_MODE:
+            response.headers["Strict-Transport-Security"] = "max-age=31536000"
         return response
 
 
@@ -124,7 +143,8 @@ class RateLimitMiddleware(BaseHTTPMiddleware):
         super().__init__(app)
         self.max_requests = max_requests
         self.window_seconds = window_seconds
-        self._hits: dict[str, deque[float]] = defaultdict(deque)
+        self._hits: dict[tuple[str, bool], deque[float]] = defaultdict(deque)
+        self._next_cleanup = 0.0
 
     async def dispatch(self, request: Request, call_next) -> Response:
         if request.url.path.startswith("/static/"):
@@ -132,12 +152,19 @@ class RateLimitMiddleware(BaseHTTPMiddleware):
 
         client_ip = request.client.host if request.client else "unknown"
         now = time.monotonic()
-        bucket = self._hits[client_ip]
+        if now >= self._next_cleanup:
+            self._next_cleanup = now + self.window_seconds
+            for key, hits in list(self._hits.items()):
+                if not hits or now - hits[-1] > self.window_seconds:
+                    del self._hits[key]
+        auth = request.url.path in {"/api/v1/auth/login", "/api/v1/auth/register"}
+        bucket = self._hits[client_ip, auth]
+        maximum = min(10, self.max_requests) if auth and not DEMO_MODE else self.max_requests
 
         while bucket and (now - bucket[0]) > self.window_seconds:
             bucket.popleft()
 
-        if len(bucket) >= self.max_requests:
+        if len(bucket) >= maximum:
             return Response(
                 content=json.dumps({
                     "error": {

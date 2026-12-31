@@ -10,36 +10,20 @@ from fastapi.templating import Jinja2Templates
 
 from app.auth import (
     SESSION_COOKIE_NAME,
-    SESSION_TTL_SECONDS,
+    set_session_cookie,
     require_buyer_api,
     require_buyer_page,
     verify_account_change,
 )
-from app.config import APP_NAME, APP_VERSION, ENVIRONMENT
+from app.config import APP_NAME, APP_VERSION, DEMO_MODE
 from app.database import get_write_connection
 from app.schemas import AccountDeleteRequest, AuthUserResponse, ProfileUpdateRequest
-from app.security import create_signed_token, hash_password, verify_signed_token
+from app.security import hash_password, verify_signed_token
 
 BASE_DIR = Path(__file__).resolve().parent.parent.parent
 pages = Jinja2Templates(directory=str(BASE_DIR / "pages"))
 
 router = APIRouter(tags=["Profil Pembeli"])
-
-
-def _refresh_session_cookie(response: Response, user: AuthUserResponse) -> None:
-    token = create_signed_token(
-        {"uid": user.id, "role": user.role},
-        ttl_seconds=SESSION_TTL_SECONDS,
-    )
-    response.set_cookie(
-        key=SESSION_COOKIE_NAME,
-        value=token,
-        max_age=SESSION_TTL_SECONDS,
-        httponly=True,
-        samesite="lax",
-        secure=(ENVIRONMENT == "production"),
-        path="/",
-    )
 
 
 @router.get("/profil", response_class=HTMLResponse, include_in_schema=False)
@@ -58,6 +42,7 @@ async def profile_page(
             "buyer_email": current_user.email,
             "buyer_phone": current_user.phone,
             "buyer_id": current_user.id,
+            "demo_mode": DEMO_MODE,
         },
     )
 
@@ -88,7 +73,9 @@ async def update_profile(
 
     with get_write_connection() as conn:
         conn.execute("BEGIN IMMEDIATE")
-        verify_account_change(conn, current_user.id, payload.current_password)
+        sensitive = bool(payload.new_password) or payload.email != current_user.email
+        verify_account_change(conn, current_user.id, payload.current_password,
+                              required=not DEMO_MODE and sensitive)
         conflict = conn.execute(
             "SELECT id FROM users WHERE LOWER(email) = LOWER(?) AND id != ?",
             (payload.email, current_user.id),
@@ -100,12 +87,16 @@ async def update_profile(
             )
 
         session = verify_signed_token(request.cookies.get(SESSION_COOKIE_NAME, ""))
-        if not session or not session.get("sid"):
+        version = conn.execute("SELECT session_version FROM users WHERE id=?", (current_user.id,)).fetchone()[0]
+        if not session or not session.get("sid") or session.get("version") != version:
             raise HTTPException(401, "Sesi telah berakhir.")
         conn.execute(
             "INSERT OR IGNORE INTO revoked_sessions VALUES (?, ?)",
             (session["sid"], session["exp"]),
         )
+        if sensitive:
+            version += 1
+            conn.execute("UPDATE users SET session_version=? WHERE id=?", (version, current_user.id))
         if payload.new_password:
             conn.execute("""INSERT INTO audit_logs(user_id,action,target_table,target_id,ip_address)
                             VALUES (?, 'PASSWORD_CHANGED', 'users', ?, ?)""",
@@ -149,7 +140,7 @@ async def update_profile(
         phone=payload.phone,
         role=current_user.role,
     )
-    _refresh_session_cookie(response, updated_user)
+    set_session_cookie(response, updated_user, version)
     return updated_user
 
 
@@ -168,7 +159,7 @@ async def delete_account(
 
     with get_write_connection() as conn:
         conn.execute("BEGIN IMMEDIATE")
-        verify_account_change(conn, current_user.id, payload.current_password)
+        verify_account_change(conn, current_user.id, payload.current_password, required=not DEMO_MODE)
         if conn.execute(
             """SELECT 1 FROM bookings WHERE user_id = ?
                AND status IN ('Menunggu', 'Dikonfirmasi', 'Berjalan') LIMIT 1""",

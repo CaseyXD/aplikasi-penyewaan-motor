@@ -21,7 +21,7 @@ ID KF berikut merupakan usulan untuk ditinjau tim. Setiap ID dipetakan ke satu f
 
 ## Verifikasi dan operasi
 
-Browser mengakses FastAPI yang menyajikan HTML Jinja, JavaScript dan REST API. Pengontrol memeriksa peran dan membaca atau menulis SQLite. Kontrak tersedia di /docs dan /openapi.json. Saat aplikasi dimulai, init_db membuat tabel yang belum tersedia. Jalankan dari direktori proyek.
+Browser mengakses FastAPI yang menyajikan HTML Jinja, JavaScript dan REST API. Pengontrol memeriksa peran dan membaca atau menulis SQLite. Dalam mode pengembangan, kontrak tersedia di /docs dan /openapi.json. Saat aplikasi dimulai, init_db membuat tabel yang belum tersedia. Jalankan dari direktori proyek.
 
 - Gunakan `python main.py` dalam lingkungan virtual. Jalankan `python -m pytest -qs -p no:cacheprovider` untuk tes dengan basis data sementara.
 - Hasil lokal pada 15 Desember 2026 mencapai 20 dari 20 tes dengan FastAPI 0.115.6 maupun 0.165.0. Ada peringatan deprekasi dependensi. Respons API 100 motor sekitar 0,01 detik dengan TestClient. Ukur pemuatan gambar, tampilan seluler, bahasa dan waktu render di browser secara terpisah.
@@ -35,4 +35,4 @@ Browser mengakses FastAPI yang menyajikan HTML Jinja, JavaScript dan REST API. P
 1. Periksa rancangan, ERD, contoh OpenAPI, persetujuan kebutuhan, cabang Git, dan laporan akhir bersama tim. Bukti lengkap belum tersedia di repositori.
 2. Uji di staging terpisah dengan HTTPS, pengawasan uptime dan notifikasi, pembatasan akses server, backup terjadwal dan uji rollback. Deployment otomatis dan produksi publik belum dilakukan. Jangan mengekspos konfigurasi pengujian ini ke internet.
 3. Minta sedikitnya tiga responden menjalankan alur cari–pesan, kelola armada dan kelola pesanan. Catat peran, tanggal, hasil aktual, kendala, tindakan koreksi serta persetujuan tertulis pengelola.
-4. Login debug dan pembayaran sengaja dipertahankan sesuai permintaan. Hasil tes lokal belum membuktikan semua kerentanan tertutup.
+4. Tombol login debug telah dihapus. Simulasi pembayaran hanya tersedia di mode pengembangan. Uji kembali konfigurasi HTTPS, kamera perangkat, dan penyimpanan privat pada hosting.

@@ -7,3 +7,12 @@
 !static/
 **/__pycache__
 static/uploads
+app/demo_photos
+**/.env*
+**/*.db*
+**/*.sqlite*
+**/*.pem
+**/*.key
+**/*.p12
+**/*.pfx
+**/*.bak

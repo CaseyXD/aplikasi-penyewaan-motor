@@ -64,10 +64,10 @@
             <div>
                 <strong id="wait-banner-title" style="font-size:1rem;">Menunggu Pembayaran Selesai</strong>
                 <div id="wait-banner-sub" style="font-size:0.84rem; color:var(--muted); margin-top:0.15rem;">
-                    Kode Booking: <strong>{{ booking_code }}</strong> • Selesaikan pembayaran sebelum batas waktu berakhir.
+                    Kode Booking: <strong>{{ booking_code }}</strong> • {% if demo_mode %}Selesaikan pembayaran sebelum batas waktu berakhir.{% else %}Bayar saat mengambil motor. Admin akan mencatat pembayaran Anda.{% endif %}
                 </div>
             </div>
-            <span class="countdown-pill" id="payment-countdown">23:59:59</span>
+            <span class="countdown-pill" id="payment-countdown">{% if demo_mode %}23:59:59{% else %}COD{% endif %}</span>
         </section>
 
         <section class="checkout-grid" id="payment-content" style="margin-top: 1rem;">
@@ -117,6 +117,7 @@
                     <h3 style="font-size:0.92rem; margin: 0.75rem 0 0.45rem;">Langkah Pembayaran</h3>
                     <ol class="guide-steps" id="payment-guide-steps"></ol>
 
+                    {% if demo_mode %}
                     <div class="debug-pay-box" id="debug-pay-box">
                         <div>
                             <strong style="font-size:0.9rem; display:block;">Mode Pengujian / Debug Pembayaran</strong>
@@ -125,6 +126,7 @@
                         <button type="button" id="debug-pay-btn" class="btn-debug-pay">Debug: Pembayaran Berhasil</button>
                     </div>
 
+                    {% endif %}
                     <div id="already-paid-box" class="alert alert-success hidden" style="margin-top:1rem;">
                         Pembayaran untuk pesanan ini sudah berstatus <strong>Lunas</strong>.
                         <a href="/sewa/selesai/{{ booking_code }}" class="btn-primary" style="margin-left:0.65rem;">Lihat Ringkasan Akhir &rarr;</a>

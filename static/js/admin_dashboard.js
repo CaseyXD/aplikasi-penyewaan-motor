@@ -421,6 +421,18 @@
                     submitLabel: "Ya, Mulai Sewa",
                 }));
                 row.appendChild(start);
+            } else if (b.status === "Dikonfirmasi" && b.payment_method === "Bayar di Tempat (COD)") {
+                const receipt = part("button", "btn-confirm-sm", "Catat pembayaran");
+                receipt.type = "button";
+                receipt.onclick = () => openConfirmModal({
+                    url: "/api/v1/admin/bookings/" + encodeURIComponent(b.booking_code) + "/payment?total=" + b.total_cost,
+                    title: "Pembayaran " + b.booking_code,
+                    subtitle: "Pastikan pembayaran tunai atau EDC sudah diterima.",
+                    details: [["Pelanggan", b.customer_name], ["Total", idrFormatter.format(b.total_cost)]],
+                    warning: "Pesanan akan ditandai lunas.",
+                    submitLabel: "Pembayaran sudah diterima",
+                });
+                row.appendChild(receipt);
             } else if (b.status === "Dikonfirmasi") {
                 const pending = document.createElement("small");
                 pending.textContent = "Menunggu Pembayaran";
@@ -431,7 +443,7 @@
             completeBtn.className = "btn-complete-sm";
             completeBtn.textContent = "Selesaikan Sewa";
             completeBtn.addEventListener("click", () => promptCompleteBooking(b));
-            if (!queue) row.appendChild(completeBtn);
+            if (!queue && b.status === "Berjalan") row.appendChild(completeBtn);
             stack.appendChild(row);
         } else {
             const muted = document.createElement("span");

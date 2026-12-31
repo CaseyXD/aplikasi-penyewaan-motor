@@ -7,6 +7,7 @@
         maximumFractionDigits: 0,
     });
 
+    const demo = document.getElementById("booking-form").dataset.demo === "1";
     const PAYMENT_METHODS = [
         {
             method: "Transfer Bank - Virtual Account",
@@ -33,7 +34,7 @@
             desc: "Bayar tunai atau mesin EDC saat serah terima di Hub BaliRide.",
             channels: ["Tunai / EDC Hub BaliRide"],
         },
-    ];
+    ].filter(group => demo || group.method === "Bayar di Tempat (COD)");
 
     const el = {
         form: document.getElementById("booking-form"),

@@ -4,6 +4,7 @@ from typing import Literal, get_args
 from fastapi import APIRouter, Depends, HTTPException, Query, Request
 from pydantic import BaseModel, ConfigDict, Field
 
+from app.config import DEMO_MODE
 from app.auth import require_buyer_api, require_buyer_page, verify_account_change
 from app.controllers.feedback import ISSUE_TYPES, QUESTIONS
 from app.controllers.profile import pages
@@ -33,7 +34,8 @@ def settings_page(request: Request, user=Depends(require_buyer_page)):
     with get_read_connection() as conn:
         hubs = conn.execute("SELECT id,name,area FROM pickup_locations WHERE is_active=1 ORDER BY id").fetchall()
     return pages.TemplateResponse(request=request, name="pengaturan.html", context={
-        "buyer_username": user.full_name, "hubs": hubs, "methods": get_args(PaymentMethodType),
+        "buyer_username": user.full_name, "hubs": hubs, "demo_mode": DEMO_MODE,
+        "methods": get_args(PaymentMethodType) if DEMO_MODE else ["Bayar di Tempat (COD)"],
         "prefs": request.state.preferences, "questions": QUESTIONS, "issue_types": ISSUE_TYPES,
     })
 
@@ -44,6 +46,8 @@ def save_settings(payload: Preferences, request: Request, user=Depends(require_b
     changes = payload.model_dump(exclude_unset=True, exclude={"current_password"})
     if not changes:
         raise HTTPException(422, "Tidak ada perubahan.")
+    if not DEMO_MODE and "payment_method" in changes and payload.payment_method != "Bayar di Tempat (COD)":
+        raise HTTPException(422, "Pembayaran hanya tersedia di lokasi pengambilan.")
     if "address" in changes:
         changes["address"] = payload.address.strip()
         if 0 < len(changes["address"]) < 15:

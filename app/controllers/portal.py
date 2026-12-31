@@ -1,16 +1,16 @@
 """Private customer inbox, shared rental desk and manual document review."""
-from io import BytesIO
 from pathlib import Path
 from typing import Literal
 
 from fastapi import APIRouter, Depends, File, Form, HTTPException, Query, Request, Response, UploadFile
 from fastapi.responses import RedirectResponse
 from fastapi.templating import Jinja2Templates
-from PIL import Image, ImageOps
 from pydantic import BaseModel, Field
 
 from app.auth import (get_current_user_optional, require_admin_api, require_admin_page,
                       require_buyer_api, require_buyer_page)
+from app.config import DEMO_MODE
+from app.images import photo
 from app.database import get_read_connection, get_write_connection
 
 router = APIRouter(tags=["Portal BaliRide"])
@@ -212,11 +212,13 @@ def documents(request: Request, user=Depends(require_buyer_page)):
         doc = conn.execute("""SELECT id, kind, licence, address, status, note, submitted
                               FROM rental_documents WHERE customer=?""", (user.id,)).fetchone()
     return pages.TemplateResponse(request=request, name="dokumen.html",
-                                  context={"buyer_username": user.full_name, "doc": doc})
+                                  context={"buyer_username": user.full_name, "doc": doc, "demo_mode": DEMO_MODE})
 
 
 @router.post("/api/v1/documents/{doc_id}/debug-reset")
 def reset_verification(doc_id: int, request: Request, user=Depends(require_buyer_api)):
+    if not DEMO_MODE:
+        raise HTTPException(404, "Fitur tidak tersedia.")
     with get_write_connection() as conn:
         deleted = conn.execute(
             "DELETE FROM rental_documents WHERE id=? AND customer=?", (doc_id, user.id)
@@ -255,28 +257,6 @@ def review_panel(request: Request, user=Depends(require_admin_api)):
             ORDER BY d.status='Menunggu Validasi' DESC, d.submitted, d.id
         """).fetchall()
     return pages.TemplateResponse(request=request, name="admin_dokumen.html", context={"docs": docs})
-
-
-def photo(file: UploadFile | None, *, avatar: bool = False) -> bytes:
-    if not file:
-        raise HTTPException(422, "Lengkapi semua foto yang diperlukan.")
-    raw = file.file.read(5 * 1024 * 1024 + 1)
-    if len(raw) > 5 * 1024 * 1024:
-        raise HTTPException(413, "Ukuran tiap foto maksimal 5 MB.")
-    try:
-        with Image.open(BytesIO(raw), formats=["JPEG", "PNG", "WEBP"]) as image:
-            if image.width * image.height > 20000000 or getattr(image, "is_animated", False):
-                raise HTTPException(422, "Gunakan foto diam maksimal 20 megapiksel.")
-            image.thumbnail((2200, 2200))
-            clean = ImageOps.exif_transpose(image).convert("RGB")
-            if avatar:
-                clean = ImageOps.fit(clean, (384, 384), method=Image.Resampling.LANCZOS)
-            clean.info.clear()
-            buf = BytesIO()
-            clean.save(buf, format="JPEG", quality=90)
-            return buf.getvalue()
-    except (OSError, ValueError, SyntaxError, Image.DecompressionBombError):
-        raise HTTPException(422, "Foto tidak terbaca. Gunakan JPG, PNG atau WebP.")
 
 
 @router.post("/api/v1/documents")

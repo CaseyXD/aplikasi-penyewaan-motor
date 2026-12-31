@@ -4,15 +4,134 @@
     const example = document.getElementById("identity-example");
     if (upload) {
         const fields = upload.elements;
-        const preview = document.getElementById("identity-preview");
-        function showPreview() {
-            const file = fields.identity_photo.files[0];
+        const dialog = document.getElementById("camera-dialog");
+        const video = document.getElementById("camera-video");
+        const status = document.getElementById("camera-status");
+        const snap = document.getElementById("camera-snap");
+        const flip = document.getElementById("camera-switch");
+        let target, facing, stream;
+        let attempt = 0;
+
+        function showPreview(input) {
+            const selfie = input === fields.identity_photo;
+            const preview = document.getElementById(selfie ? "identity-preview" : input.name + "-preview");
+            const file = input.files[0];
             if (preview.src) URL.revokeObjectURL(preview.src);
             preview.removeAttribute("src");
             preview.hidden = !file || file.size > 5242880;
-            example.hidden = !preview.hidden;
+            if (selfie) example.hidden = !preview.hidden;
             if (!preview.hidden) preview.src = URL.createObjectURL(file);
         }
+
+        function stopCamera() {
+            attempt++;
+            stream?.getTracks().forEach(track => track.stop());
+            stream = null;
+            video.srcObject = null;
+            snap.disabled = flip.disabled = true;
+        }
+
+        function closeCamera() {
+            stopCamera();
+            if (dialog.open) dialog.close();
+        }
+
+        async function startCamera() {
+            stopCamera();
+            const current = attempt;
+            status.textContent = "Izinkan akses kamera di browser.";
+            if (!window.isSecureContext) {
+                status.textContent = "Buka halaman melalui HTTPS atau localhost untuk memakai kamera.";
+                return;
+            }
+            try {
+                const media = await navigator.mediaDevices.getUserMedia({
+                    audio: false,
+                    video: {facingMode: {ideal: facing}, width: {ideal: 1920}, height: {ideal: 1080}},
+                });
+                // The permission prompt may resolve after closing the dialog or leaving the page.
+                if (current !== attempt) {
+                    media.getTracks().forEach(track => track.stop());
+                    return;
+                }
+                stream = media;
+                const track = media.getVideoTracks()[0];
+                track.onended = () => {
+                    if (current === attempt) closeCamera();
+                };
+                video.srcObject = media;
+                await video.play();
+                if (current !== attempt) return;
+                status.textContent = "";
+                snap.disabled = false;
+                flip.disabled = false;
+                if (!navigator.mediaDevices.enumerateDevices) return;
+                const devices = await navigator.mediaDevices.enumerateDevices().catch(() => []);
+                if (current === attempt && devices.filter(d => d.kind === "videoinput").length === 1) {
+                    flip.hidden = true;
+                }
+            } catch (err) {
+                if (current !== attempt) return;
+                stopCamera();
+                status.textContent = err.name === "NotAllowedError"
+                    ? "Izin kamera ditolak. Aktifkan izin kamera atau pilih berkas foto."
+                    : "Kamera tidak tersedia. Tutup aplikasi kamera lain atau pilih berkas foto.";
+            }
+        }
+
+        for (const button of upload.querySelectorAll("[data-photo]")) {
+            const input = fields[button.dataset.photo];
+            input.onchange = () => showPreview(input);
+            button.onclick = () => {
+                target = input;
+                facing = target === fields.identity_photo ? "user" : "environment";
+                if (!dialog.showModal || !window.DataTransfer || (isSecureContext && !navigator.mediaDevices?.getUserMedia)) {
+                    // Older mobile browsers may only support capture via the native file picker.
+                    target.setAttribute("capture", facing);
+                    target.click();
+                    target.removeAttribute("capture");
+                    return;
+                }
+                document.getElementById("camera-title").textContent = target.labels[0].textContent;
+                flip.hidden = false;
+                dialog.showModal();
+                startCamera();
+            };
+        }
+        flip.onclick = () => {
+            facing = facing === "user" ? "environment" : "user";
+            startCamera();
+        };
+        snap.onclick = async () => {
+            const current = attempt;
+            snap.disabled = flip.disabled = true;
+            try {
+                const canvas = document.createElement("canvas");
+                const scale = Math.min(1, 1920 / Math.max(video.videoWidth, video.videoHeight));
+                canvas.width = Math.round(video.videoWidth * scale);
+                canvas.height = Math.round(video.videoHeight * scale);
+                canvas.getContext("2d").drawImage(video, 0, 0, canvas.width, canvas.height);
+                const blob = await new Promise(resolve => canvas.toBlob(resolve, "image/jpeg", 0.9));
+                if (current !== attempt) return;
+                if (!blob || blob.size > 5242880) throw Error();
+                const transfer = new DataTransfer();
+                transfer.items.add(new File([blob], target.name + ".jpg", {type: "image/jpeg"}));
+                target.files = transfer.files;
+                showPreview(target);
+                closeCamera();
+            } catch {
+                if (current !== attempt) return;
+                status.textContent = "Foto belum tersimpan. Coba lagi atau pilih berkas foto.";
+                snap.disabled = flip.disabled = false;
+            }
+        };
+        document.getElementById("camera-close").onclick = closeCamera;
+        dialog.oncancel = closeCamera;
+        window.addEventListener("pagehide", closeCamera);
+        document.addEventListener("visibilitychange", () => {
+            if (document.hidden) closeCamera();
+        });
+
         function adapt() {
             const local = fields.kind.value === "local";
             document.getElementById("identity-label").textContent = local ? "Foto diri memegang KTP" : "Foto diri memegang ID luar negeri";
@@ -27,10 +146,9 @@
                 });
             }
         }
-        fields.identity_photo.onchange = showPreview;
         fields.kind.onchange = () => {
             fields.identity_photo.value = "";
-            showPreview();
+            showPreview(fields.identity_photo);
             adapt();
         };
         fields.licence.onchange = adapt;

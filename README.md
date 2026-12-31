@@ -4,7 +4,7 @@
 
 BaliRide membantu pembeli mencari motor, mengajukan dokumen, dan memesan motor. Admin dapat memeriksa dokumen, mengelola armada, serta memantau penyewaan sampai motor dikembalikan.
 
-> **Untuk demo.** Pembayaran masih berupa simulasi. Gunakan akun dan dokumen contoh karena foto, alamat, dan percakapan tersimpan di database lokal serta cadangannya.
+> **Gunakan data fiktif untuk demo.** SQLite dan cadangan menyimpan foto, alamat, serta percakapan. Aplikasi belum mengenkripsi isi database. Di hosting, pilih penyimpanan privat yang persisten dan terenkripsi sebelum menerima data identitas asli.
 
 ## Yang baru di v1.3
 
@@ -38,12 +38,13 @@ BaliRide membantu pembeli mencari motor, mengajukan dokumen, dan memesan motor. 
 Dari folder proyek, jalankan perintah berikut di PowerShell.
 
 ```powershell
+if (-not (Test-Path .env)) { Copy-Item .env.example .env }
 python -m venv .venv
 .\.venv\Scripts\python.exe -m pip install -r requirements.txt
 .\.venv\Scripts\python.exe main.py
 ```
 
-Buka [BaliRide](http://127.0.0.1:8000), lalu pilih **Debug Pembeli** atau **Debug Admin** untuk mengisi data login.
+Buka [BaliRide](http://127.0.0.1:8000) dan ketik kredensial akun lokal. Mode ini memerlukan `APP_ENV=development`. Akun contoh di kode dan riwayat Git bersifat publik. Jangan gunakan kata sandi tersebut di hosting.
 
 1. **Pembeli** membuka menu **Dokumen** dan memilih **Debug lokal** atau **Debug asing** untuk mengirim dokumen contoh.
 2. **Admin** membuka ikon **Dokumen**, memeriksa pengajuan, lalu memilih **Setujui**.
@@ -51,6 +52,33 @@ Buka [BaliRide](http://127.0.0.1:8000), lalu pilih **Debug Pembeli** atau **Debu
 4. **Admin** mengonfirmasi pesanan dan memilih **Mulai Sewa** saat motor diserahkan.
 
 Untuk mengulang pengujian, **Debug reset** menghapus berkas pengajuan pembeli dan mengembalikan status ke **Belum diajukan**.
+
+## Kamera verifikasi
+
+Di **Dokumen**, pilih **Buka kamera**, izinkan akses, lalu tekan **Ambil foto**. Kamera depan diutamakan untuk foto diri, kamera belakang untuk SIM, paspor, dan boarding pass. Gunakan **Ganti kamera** bila tersedia. Tekan **Buka kamera** lagi untuk mengulang foto. Foto dikirim saat Anda mengajukan validasi. Anda juga bisa memilih berkas JPG, PNG atau WebP hingga 5 MB.
+
+Buka alamat HTTPS langsung di browser HP atau laptop. Untuk pengujian lokal di laptop, gunakan localhost atau 127.0.0.1. HTTP melalui IP jaringan laptop di HP tidak memenuhi [syarat akses kamera browser](https://developer.mozilla.org/en-US/docs/Web/API/MediaDevices/getUserMedia). Pemeriksaan dokumen tetap dilakukan oleh admin.
+
+## Hosting FastAPI
+
+Pilih layanan yang mendukung Python 3.13 atau Docker, HTTPS dan disk privat persisten dengan dukungan SQLite WAL. Gunakan satu instans. Jika disk hilang setiap redeploy, akun, foto dan transaksi ikut hilang. Gunakan data fiktif pada layanan seperti itu.
+
+1. Deploy dari Git dengan **Dockerfile** atau instal dengan `python -m pip install -r requirements.txt` dan jalankan `python main.py`. Aplikasi membaca `PORT` dari hosting. Gunakan `/api/v1/health` untuk pemeriksaan kesehatan. `compose.yaml` ditujukan untuk demo lokal.
+2. Atur variabel berikut di panel konfigurasi atau [pengelola rahasia](https://cheatsheetseries.owasp.org/cheatsheets/Secrets_Management_Cheat_Sheet.html) hosting. Simpan rahasia di luar Git. Jangan unggah direktori proyek sebagai situs statis, berkas `.env`, database lokal, atau cadangan.
+
+| Variabel | Nilai |
+| --- | --- |
+| `APP_ENV` | `production` (bawaan jika tidak ada `.env`) |
+| `APP_ORIGIN` | URL HTTPS publik persis seperti di browser, misalnya `https://sewa.example.com`, tanpa path |
+| `APP_SECRET_KEY` | Hasil baru dari `python -c "import secrets; print(secrets.token_urlsafe(48))"`. Pertahankan saat restart. |
+| `ADMIN_EMAIL` | Email admin untuk database baru |
+| `ADMIN_PASSWORD` | Kata sandi unik 16–128 karakter dari pengelola kata sandi, berbeda dari kunci sesi dan sandi demo |
+| `DB_PATH` | Berkas SQLite baru di volume privat yang bisa ditulis, misalnya `/data/rental_motor_bali.db` jika volume dipasang di `/data` |
+
+3. Aktifkan pengalihan HTTP ke HTTPS di hosting. Pastikan proxy meneruskan `Host` dan `Origin` asli, serta membatasi ukuran permintaan. Terapkan pembatasan trafik di proxy jika tersedia. Pembatasan aplikasi berlaku per IP dalam satu proses. Hanya percaya header IP dari proxy hosting yang dikenal.
+4. Saat database baru dibuat, hanya satu akun admin yang ditambahkan. Setelah berhasil masuk dan memastikan disk persisten, Anda bisa menghapus `ADMIN_PASSWORD` dari panel. Mengubah variabel ini tidak mengganti sandi akun yang sudah ada. Daftarkan pembeli melalui **Daftar Pembeli Baru** dengan sandi baru. Periksa contoh armada dan lokasi sebelum membuka layanan.
+5. Uji login, kamera, persetujuan dokumen, dan pemesanan dengan data contoh. Mode produksi menonaktifkan API dokumentasi, reset simulasi dan pembayaran debug. Pembayaran di tempat tersedia tanpa gateway. Setelah mengonfirmasi pesanan dan menerima pembayaran, admin membuka **Daftar Pesanan → Catat pembayaran → Mulai Sewa**.
+6. Batasi akses ke database dan cadangan. Tentukan masa simpan dan penghapusan dokumen, jadwalkan backup privat dan uji pemulihan. Periksa `git status` sebelum push. Jika rahasia pernah masuk ke riwayat Git, ganti rahasia tersebut.
 
 ## Panduan teknis
 

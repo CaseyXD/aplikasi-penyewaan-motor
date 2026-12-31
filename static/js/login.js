@@ -65,14 +65,6 @@
     el.tabLogin.addEventListener("click", () => switchTab("login"));
     el.tabRegister.addEventListener("click", () => switchTab("register"));
 
-    document.querySelectorAll(".demo-btn").forEach((btn) => {
-        btn.addEventListener("click", () => {
-            switchTab("login");
-            el.loginEmail.value = btn.dataset.email || "";
-            el.loginPassword.value = btn.dataset.pass || "";
-        });
-    });
-
     el.loginForm.addEventListener("submit", async (e) => {
         e.preventDefault();
         clearErrors();

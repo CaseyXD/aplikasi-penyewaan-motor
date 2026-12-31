@@ -126,6 +126,23 @@ time .chat-verified { width:14px; height:14px; margin:0 4px 0 0; }
 .identity-upload { display:grid; grid-template-columns:minmax(0,1fr) 30%; gap:18px; align-items:center; margin:16px 0; }
 .identity-upload p { line-height:1.5; margin:6px 0 12px; }
 .identity-upload img { width:100%; max-height:220px; object-fit:contain; border-radius:12px; background:#edf7f6; }
+.camera-open, .camera-tools button:not(.btn-primary) {
+    border:0; border-radius:9px; padding:11px 16px; color:#105f59; background:#e0f2f0;
+    font:600 14px "Segoe UI",sans-serif; cursor:pointer;
+}
+.camera-open { margin:8px 0; }
+.camera-open:hover, .camera-tools button:not(.btn-primary):hover { background:#ccebe7; }
+.doc-page .doc-preview { max-width:100%; max-height:200px; margin-top:10px; border-radius:10px; }
+#camera-dialog {
+    width:min(94vw,620px); max-height:94dvh; margin:auto; border:0; border-radius:18px;
+    padding:18px; color:#172b38; background:white; overflow:auto;
+}
+#camera-dialog::backdrop { background:rgba(10,31,39,.75); }
+#camera-title { font-size:1.1rem; margin:0 0 12px; }
+#camera-video { display:block; width:100%; max-height:55dvh; object-fit:contain; background:#101d25; border-radius:12px; }
+#camera-status { font-size:14px; margin:12px 0; }
+.camera-tools { display:flex; gap:8px; flex-wrap:wrap; }
+.camera-tools button:disabled { cursor:default; opacity:.6; }
 .doc-form #doc-local { margin-top:18px; }
 @media (max-width:600px) {
     .identity-upload { grid-template-columns:minmax(0,1fr); gap:10px; }

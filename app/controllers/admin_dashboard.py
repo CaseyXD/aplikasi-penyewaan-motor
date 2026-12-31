@@ -547,6 +547,29 @@ async def reject_booking(
     )
 
 
+@router.post("/api/v1/admin/bookings/{booking_code}/payment")
+def record_payment(booking_code: str, request: Request, total: int = Query(ge=1, le=2**63 - 1),
+                   admin=Depends(require_admin_api)):
+    """Record a verified in-person payment once, for the amount shown to the admin."""
+    with get_write_connection() as conn:
+        conn.execute("BEGIN IMMEDIATE")
+        row = conn.execute("""
+            UPDATE bookings SET payment_status='Lunas', paid_at=datetime('now'), updated_at=datetime('now')
+            WHERE booking_code=? AND status='Dikonfirmasi' AND payment_status='Menunggu Pembayaran'
+              AND payment_method='Bayar di Tempat (COD)' AND total_cost=?
+              AND NOT EXISTS (SELECT 1 FROM booking_change_requests
+                              WHERE booking_id=bookings.id AND request_status='Menunggu Konfirmasi')
+            RETURNING id
+        """, (booking_code.strip().upper(), total)).fetchone()
+        if not row:
+            raise HTTPException(409, "Periksa kembali status pesanan dan jumlah pembayaran.")
+        conn.execute("""INSERT INTO audit_logs(user_id,action,target_table,target_id,ip_address,details)
+                        VALUES (?, 'PAYMENT_RECEIVED', 'bookings', ?, ?, ?)""",
+                     (admin.id, str(row["id"]), request.client.host if request.client else "unknown",
+                      f"Pembayaran di lokasi Rp{total}"))
+    return {"message": "Pembayaran di lokasi tercatat lunas."}
+
+
 @router.post("/api/v1/admin/bookings/{booking_code}/start")
 async def start_booking(
     booking_code: str,
@@ -614,10 +637,10 @@ async def complete_booking(
         ).fetchone()
         if row is None:
             raise HTTPException(status_code=404, detail="Kode booking tidak ditemukan.")
-        if row["status"] not in ("Dikonfirmasi", "Berjalan"):
+        if row["status"] != "Berjalan":
             raise HTTPException(
                 status_code=409,
-                detail="Hanya penyewaan berstatus 'Dikonfirmasi' atau 'Berjalan' yang dapat diselesaikan.",
+                detail="Hanya penyewaan berstatus 'Berjalan' yang dapat diselesaikan.",
             )
 
         conn.execute(

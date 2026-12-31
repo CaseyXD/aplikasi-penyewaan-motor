@@ -11,17 +11,18 @@ from fastapi import APIRouter, Depends, File, Form, HTTPException, Query, Reques
 from fastapi.responses import HTMLResponse, RedirectResponse, Response
 from fastapi.templating import Jinja2Templates
 from pydantic import BaseModel
+from starlette.concurrency import run_in_threadpool
 
 from app.auth import require_admin_api, require_admin_page
 from app.config import (
     APP_NAME,
     APP_VERSION,
     MAX_DESCRIPTION_WORDS,
-    MAX_IMAGE_SIZE_BYTES,
     MAX_MOTOR_IMAGES,
     MOTOR_UPLOAD_DIR,
 )
 from app.database import get_read_connection, get_write_connection
+from app.images import photo
 from app.schemas import AuthUserResponse, MotorStatus
 
 BASE_DIR = Path(__file__).resolve().parent.parent.parent
@@ -29,7 +30,7 @@ pages = Jinja2Templates(directory=str(BASE_DIR / "pages"))
 
 router = APIRouter(tags=["Admin Manajemen Armada (F-08)"])
 
-ALLOWED_EXTENSIONS = {".jpg", ".jpeg", ".png", ".webp"}
+IMAGE_FORMATS = {".jpg": "JPEG", ".jpeg": "JPEG", ".png": "PNG", ".webp": "WEBP"}
 VALID_STATUSES = {"Tersedia", "Disewa", "Perawatan"}
 VALID_TRANSMISSIONS = {"Automatic", "Manual"}
 
@@ -79,39 +80,16 @@ async def _read_validated_images(
             detail=f"Maksimal {MAX_MOTOR_IMAGES} gambar per armada. Sisa slot saat ini: {max_allowed}.",
         )
 
-    ext_to_mime = {
-        ".jpg": "image/jpeg",
-        ".jpeg": "image/jpeg",
-        ".png": "image/png",
-        ".webp": "image/webp",
-    }
-    results: list[tuple[str, bytes]] = []
-
+    results = []
     for upload in real_files:
-        ext = Path(upload.filename or "").suffix.lower()
-        if ext not in ALLOWED_EXTENSIONS:
-            raise HTTPException(
-                status_code=400,
-                detail="Format gambar tidak didukung. Gunakan JPG, JPEG, PNG, atau WEBP.",
-            )
-        mime = ext_to_mime[ext]
-        data = await upload.read(MAX_IMAGE_SIZE_BYTES + 1)
-        if len(data) == 0:
-            continue
-        if len(data) > MAX_IMAGE_SIZE_BYTES:
-            raise HTTPException(
-                status_code=400,
-                detail="Ukuran gambar melebihi batas maksimal 5 MB per file.",
-            )
-        signatures = {
-            "image/jpeg": data.startswith(b"\xff\xd8\xff"),
-            "image/png": data.startswith(b"\x89PNG\r\n\x1a\n"),
-            "image/webp": data.startswith(b"RIFF") and data[8:12] == b"WEBP",
-        }
-        if not signatures[mime]:
-            raise HTTPException(400, "Isi gambar tidak sesuai dengan format file.")
-        results.append((mime, data))
-
+        fmt = IMAGE_FORMATS.get(Path(upload.filename).suffix.lower())
+        if not fmt:
+            raise HTTPException(400, "Format gambar tidak didukung. Gunakan JPG, JPEG, PNG, atau WEBP.")
+        try:
+            jpeg = await run_in_threadpool(photo, upload, expected_format=fmt)
+        except HTTPException as exc:
+            raise HTTPException(400, exc.detail) from exc
+        results.append(("image/jpeg", jpeg))
     return results
 
 

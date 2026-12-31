@@ -149,7 +149,7 @@
             el.waitTitle.textContent = "Pembayaran Sudah Lunas";
             el.waitSub.textContent = "Kode Booking " + b.booking_code + " sudah terbayar. Anda dapat melihat ringkasan akhir.";
             el.countdown.textContent = "LUNAS";
-            el.debugPayBox.classList.add("hidden");
+            el.debugPayBox?.classList.add("hidden");
             el.alreadyPaidBox.classList.remove("hidden");
         } else {
             el.payStatusPill.className = "pill pill-unpaid";
@@ -191,7 +191,7 @@
         }
     });
 
-    el.debugPayBtn.addEventListener("click", async () => {
+    el.debugPayBtn?.addEventListener("click", async () => {
         el.debugPayBtn.disabled = true;
         el.debugPayBtn.textContent = "Memproses Pembayaran...";
         el.error.classList.add("hidden");
@@ -214,6 +214,6 @@
         }
     });
 
-    startCountdown();
+    if (el.debugPayBtn) startCountdown();
     loadBooking();
 })();

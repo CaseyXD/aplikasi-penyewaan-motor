@@ -78,8 +78,8 @@
                 if (!result.ok) throw Error(body.error?.message || "Foto gagal disimpan.");
                 user.avatar = body.avatar;
                 reset();
-                status.textContent = deleting ? "Foto lokal dihapus. Salinan Git tidak berubah." :
-                    body.shared ? "Tersimpan. Sertakan app/demo_photos saat commit dan push." : "Foto profil tersimpan.";
+                status.textContent = deleting ? "Foto profil dihapus." :
+                    body.shared ? "Salinan demo tersimpan di komputer ini." : "Foto profil tersimpan.";
                 document.dispatchEvent(new Event("portrait-updated"));
             } catch (err) {
                 status.textContent = err.message;

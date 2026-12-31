@@ -12,7 +12,7 @@ from fastapi.responses import HTMLResponse
 from fastapi.templating import Jinja2Templates
 
 from app.auth import require_buyer_api, require_buyer_page
-from app.config import APP_NAME, APP_VERSION
+from app.config import APP_NAME, APP_VERSION, DEMO_MODE
 from app.database import get_read_connection, get_write_connection
 from app.history import load_cancelled_booking_history, load_pending_change_requests_map
 from app.schemas import (
@@ -200,6 +200,7 @@ async def checkout_booking_page(
         request=request,
         name="sewa_motor.html",
         context={
+            "demo_mode": DEMO_MODE,
             "app_name": APP_NAME,
             "app_version": APP_VERSION,
             "preselected_motor_id": motor_id,
@@ -221,6 +222,7 @@ async def payment_step_page(
         request=request,
         name="sewa_pembayaran.html",
         context={
+            "demo_mode": DEMO_MODE,
             "app_name": APP_NAME,
             "app_version": APP_VERSION,
             "booking_code": booking_code.strip().upper(),
@@ -357,6 +359,9 @@ async def create_booking(
     current_user: AuthUserResponse = Depends(require_buyer_api),
 ) -> BookingCreateResponse:
     """Create a validated booking and emit an admin warning notification."""
+    if not DEMO_MODE and (payload.payment_method != "Bayar di Tempat (COD)"
+                          or payload.payment_channel != "Tunai / EDC Hub BaliRide"):
+        raise HTTPException(422, "Pembayaran hanya tersedia di lokasi pengambilan.")
     client_ip = request.client.host if request.client else "unknown"
     start_str = payload.start_date.isoformat()
     end_str = payload.end_date.isoformat()
@@ -630,7 +635,7 @@ async def request_booking_change(
     with get_write_connection() as conn:
         conn.execute("BEGIN IMMEDIATE")
         existing = conn.execute(
-            "SELECT id, user_id, status FROM bookings WHERE UPPER(booking_code) = ?",
+            "SELECT id, user_id, status, payment_status FROM bookings WHERE UPPER(booking_code) = ?",
             (cleaned_code,),
         ).fetchone()
         if existing is None:
@@ -640,6 +645,8 @@ async def request_booking_change(
                 status_code=403,
                 detail="Anda tidak memiliki akses untuk mengubah pesanan ini.",
             )
+        if not DEMO_MODE and existing["payment_status"] == "Lunas":
+            raise HTTPException(409, "Pesanan yang sudah lunas tidak dapat diubah.")
         if existing["status"] not in ("Menunggu", "Dikonfirmasi"):
             raise HTTPException(
                 status_code=409,
@@ -795,6 +802,8 @@ async def debug_mark_booking_paid(
     current_user: AuthUserResponse = Depends(require_buyer_api),
 ) -> PaymentDebugResponse:
     """Debug endpoint to immediately mark a buyer's booking payment as Lunas."""
+    if not DEMO_MODE:
+        raise HTTPException(404, "Fitur tidak tersedia.")
     cleaned_code = booking_code.strip().upper()
     client_ip = request.client.host if request.client else "unknown"
 

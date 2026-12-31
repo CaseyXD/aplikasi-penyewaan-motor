@@ -4,14 +4,31 @@ from __future__ import annotations
 
 from typing import Optional
 
-from fastapi import HTTPException, Request, status
+from fastapi import HTTPException, Request, Response, status
 
+from app.config import ENVIRONMENT
 from app.database import get_read_connection
 from app.schemas import AuthUserResponse, UserRole
-from app.security import verify_password, verify_signed_token
+from app.security import create_signed_token, verify_password, verify_signed_token
 
 SESSION_COOKIE_NAME = "baliride_session"
 SESSION_TTL_SECONDS = 8 * 60 * 60
+
+
+def set_session_cookie(response: Response, user: AuthUserResponse, version: int) -> None:
+    token = create_signed_token(
+        {"uid": user.id, "role": user.role, "version": version},
+        ttl_seconds=SESSION_TTL_SECONDS,
+    )
+    response.set_cookie(
+        key=SESSION_COOKIE_NAME,
+        value=token,
+        max_age=SESSION_TTL_SECONDS,
+        httponly=True,
+        samesite="lax",
+        secure=(ENVIRONMENT == "production"),
+        path="/",
+    )
 
 
 def verify_account_change(conn, uid: int, password: str | None, *, required: bool = False):
@@ -61,14 +78,14 @@ def get_current_user_optional(request: Request) -> Optional[AuthUserResponse]:
             return None
         row = conn.execute(
             """
-            SELECT id, full_name, email, phone, role, is_active
+            SELECT id, full_name, email, phone, role, is_active, session_version
             FROM users
             WHERE id = ?
             """,
             (user_id,),
         ).fetchone()
 
-    if row is None or not row["is_active"]:
+    if row is None or not row["is_active"] or row["session_version"] != payload.get("version"):
         return None
 
     return AuthUserResponse(
